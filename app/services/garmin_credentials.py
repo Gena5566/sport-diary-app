@@ -2,6 +2,7 @@ import errno
 import hashlib
 import json
 import os
+import tempfile
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -23,6 +24,9 @@ def _garmin_token_root() -> Path:
     data_directory = os.getenv("APP_DATA_DIR")
     if data_directory:
         return Path(data_directory).expanduser() / ".secrets" / "garmin"
+
+    if os.getenv("VERCEL") == "1":
+        return Path(tempfile.gettempdir()) / "sport-diary-garmin"
 
     project_root = Path(__file__).resolve().parents[2]
     return project_root / ".secrets" / "garmin"

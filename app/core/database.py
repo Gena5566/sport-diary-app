@@ -24,6 +24,22 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
     "sqlite:///./sql_app.db",
 )
 
+if os.getenv("VERCEL") == "1":
+    if not os.getenv("DATABASE_URL"):
+        raise RuntimeError(
+            "DATABASE_URL must be configured for persistent storage on Vercel."
+        )
+    if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+        raise RuntimeError(
+            "SQLite is not supported for persistent Vercel deployments. "
+            "Configure a PostgreSQL DATABASE_URL."
+        )
+
+if SQLALCHEMY_DATABASE_URL.startswith(("postgres://", "postgresql://")):
+    SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace(
+        "postgres://", "postgresql+psycopg://", 1
+    ).replace("postgresql://", "postgresql+psycopg://", 1)
+
 is_sqlite = SQLALCHEMY_DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(
@@ -56,4 +72,3 @@ def get_db():
         yield db
     finally:
         db.close()
-

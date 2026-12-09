@@ -64,7 +64,10 @@ ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
 )
-COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SECURE = os.getenv(
+    "COOKIE_SECURE",
+    "true" if os.getenv("VERCEL") == "1" else "false",
+).lower() == "true"
 
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY не задан в окружении.")

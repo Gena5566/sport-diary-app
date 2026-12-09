@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -18,11 +19,13 @@ from app.services.sync_scheduler import scheduler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await scheduler.start()
+    if os.getenv("VERCEL") != "1":
+        await scheduler.start()
     try:
         yield
     finally:
-        await scheduler.stop()
+        if os.getenv("VERCEL") != "1":
+            await scheduler.stop()
 
 
 app = FastAPI(title="Sport Diary AI Coach", lifespan=lifespan)

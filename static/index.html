@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sport Diary App — Главная</title>
+    <link rel="stylesheet" href="styles.css?v=20261206-wellbeing-toggle">
+    <!-- Иконки FontAwesome для визуального оформления -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Блок 1: Шапка, приветствие, Garmin & Streak -->
+        <header class="header-section">
+            <div class="header-top-row">
+                <div class="user-greeting">
+                    <span class="current-date" id="currentDate">-- -- ----</span>
+                    <h1>Привет, <span id="userNameGreeting">Атлет</span>! <span class="streak-badge"><i class="fa-solid fa-fire"></i> <span id="streakCount">0 дней</span></span></h1>
+                </div>
+                <div class="auth-bar" id="authBar">
+                    <div id="authUserSection" class="auth-user-section" style="display: none;">
+                        <span class="user-pill"><i class="fa-solid fa-circle-user"></i> <span id="userEmailBadge">user@example.com</span></span>
+                        <button id="logoutBtn" class="btn-logout" title="Выйти из аккаунта" type="button">
+                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                            <span>Выйти</span>
+                        </button>
+                    </div>
+                    <div id="authGuestSection" class="auth-guest-section">
+                        <button id="openAuthModalBtn" class="btn-login" type="button">
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>Войти</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <details class="garmin-data-details">
+                <summary>Данные Garmin Connect <span>(необязательно)</span></summary>
+                <div class="garmin-widget">
+                <div class="garmin-card">
+                    <i class="fa-solid fa-person-walking"></i>
+                    <div>
+                        <span class="garmin-label">Шаги</span>
+                        <strong id="stepsMetric">Загрузка...</strong>
+                    </div>
+                </div>
+                <div class="garmin-card">
+                    <i class="fa-solid fa-fire"></i>
+                    <div>
+                        <span class="garmin-label">Калории</span>
+                        <div id="caloriesMetric" class="calories-container">
+                            <span class="label-total">Общие:</span>
+                            <strong id="caloriesTotal">Загрузка...</strong>
+                            <span class="label-active">Активные:</span>
+                            <strong id="caloriesActive">Загрузка...</strong>
+                            <span class="label-basal">Базальные:</span>
+                            <strong id="caloriesBasal">Загрузка...</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="garmin-card">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                    <div>
+                        <span class="garmin-label">Пульс</span>
+                        <div id="heartRateMetric" class="hr-container">
+                            <span class="label-resting">Покой:</span>
+                            <strong id="heartResting">Загрузка...</strong>
+                            <span class="label-min">Мин:</span>
+                            <strong id="heartMin">Загрузка...</strong>
+                            <span class="label-max">Макс:</span>
+                            <strong id="heartMax">Загрузка...</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="garmin-card">
+                    <i class="fa-solid fa-brain"></i>
+                    <div>
+                        <span class="garmin-label">Стресс</span>
+                        <div id="stressMetric" class="stress-container">
+                            <span class="label-average">Средний уровень:</span>
+                            <strong id="stressAverage">Загрузка...</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="garmin-card">
+                    <i class="fa-solid fa-bed"></i>
+                    <div>
+                        <span class="garmin-label">Сон</span>
+                        <div id="sleepMetric" class="sleep-container">
+                            <span class="label-total">Общий:</span>
+                            <strong id="sleepHours">Загрузка...</strong>
+
+                            <span class="label-deep">Глубокий:</span>
+                            <strong id="sleepDeep">Загрузка...</strong>
+
+                            <span class="label-light">Лёгкий:</span>
+                            <strong id="sleepLight">Загрузка...</strong>
+
+                            <span class="label-rem">Быстрый сон:</span>
+                            <strong id="sleepRem">Загрузка...</strong>
+
+                            <span class="label-awake">Бодрствование:</span>
+                            <strong id="sleepAwake">Загрузка...</strong>
+                        </div>
+                    </div>
+                </div>
+                <a href="/activity.html"
+                   class="garmin-card garmin-card-link"
+                   aria-label="Открыть подробности последней активности">
+                    <i class="fa-solid fa-person-running"></i>
+                    <div>
+                        <span class="garmin-label">Последняя активность</span>
+                        <strong id="lastActivityMetric">Загрузка...</strong>
+                        <small id="activityStartedAt">Дата и время неизвестны</small>
+                        <small id="activityDuration">Длительность неизвестна</small>
+                        <small class="activity-card-hint">Подробнее →</small>
+                    </div>
+                </a>
+                </div>
+                <p id="garminStatus" class="garmin-status" role="status">Загрузка данных устройства...</p>
+                <small class="garmin-updated" id="activityUpdatedAt">Время получения неизвестно</small>
+            </details>
+        </header>
+
+        <details class="wellbeing-section">
+            <summary class="wellbeing-section-summary" id="wellbeingTitle">
+                Самочувствие и восстановление
+            </summary>
+            <div class="wellbeing-content" aria-labelledby="wellbeingTitle">
+                <div class="wellbeing-header">
+                    <p>Заполняйте только те показатели, которые хотите отслеживать. Устройства не обязательны.</p>
+                    <label class="wellbeing-date-label" for="wellbeingDate">Дата записи</label>
+                    <input class="form-input" id="wellbeingDate" type="date">
+                </div>
+                <form id="wellbeingForm" class="settings-form">
+                <fieldset class="settings-fieldset">
+                    <legend>Сон</legend>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label for="wellbeingSleepDuration">Продолжительность, часов</label>
+                            <input class="form-input" id="wellbeingSleepDuration" name="sleep_duration_hours" type="number" min="0" max="24" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingSleepQuality">Качество сна</label>
+                            <select class="form-input" id="wellbeingSleepQuality" name="sleep_quality">
+                                <option value="">Не указано</option>
+                                <option value="1">1 — очень плохое</option>
+                                <option value="2">2 — плохое</option>
+                                <option value="3">3 — среднее</option>
+                                <option value="4">4 — хорошее</option>
+                                <option value="5">5 — отличное</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingSleepOnset">Заснул</label>
+                            <input class="form-input" id="wellbeingSleepOnset" name="sleep_onset" type="time">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingWakeTime">Проснулся</label>
+                            <input class="form-input" id="wellbeingWakeTime" name="wake_time" type="time">
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="settings-fieldset">
+                    <legend>Самочувствие (оценка 1–10)</legend>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label for="wellbeingReadiness">Общая готовность</label>
+                            <input class="form-input" id="wellbeingReadiness" name="readiness" type="number" min="1" max="10" step="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingFatigue">Усталость</label>
+                            <input class="form-input" id="wellbeingFatigue" name="fatigue" type="number" min="1" max="10" step="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingMuscleSoreness">Мышечная боль</label>
+                            <input class="form-input" id="wellbeingMuscleSoreness" name="muscle_soreness" type="number" min="1" max="10" step="1">
+                        </div>
+                    </div>
+                </fieldset>
+                <details class="wellbeing-optional-details">
+                    <summary>Дополнительные показатели (необязательно)</summary>
+                    <div class="settings-grid">
+                        <div class="form-group">
+                            <label for="wellbeingRestingHeartRate">ЧСС покоя, уд/мин</label>
+                            <input class="form-input" id="wellbeingRestingHeartRate" name="resting_heart_rate" type="number" min="25" max="250">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingHrv">HRV, мс</label>
+                            <input class="form-input" id="wellbeingHrv" name="hrv_ms" type="number" min="0" max="300" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingStress">Стресс, баллы</label>
+                            <input class="form-input" id="wellbeingStress" name="stress_level" type="number" min="0" max="100" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingSpo2">SpO₂, %</label>
+                            <input class="form-input" id="wellbeingSpo2" name="spo2_percent" type="number" min="50" max="100" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingTemperature">Температура тела, °C</label>
+                            <input class="form-input" id="wellbeingTemperature" name="body_temperature_celsius" type="number" min="30" max="45" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingSteps">Шаги</label>
+                            <input class="form-input" id="wellbeingSteps" name="steps" type="number" min="0" step="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingCalories">Калории, ккал</label>
+                            <input class="form-input" id="wellbeingCalories" name="calories" type="number" min="0" step="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingDistance">Дистанция, км</label>
+                            <input class="form-input" id="wellbeingDistance" name="distance_km" type="number" min="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label for="wellbeingActiveMinutes">Активное время, минут</label>
+                            <input class="form-input" id="wellbeingActiveMinutes" name="active_minutes" type="number" min="0" step="1">
+                        </div>
+                    </div>
+                </details>
+                <p id="wellbeingSourceStatus" class="wellbeing-source-status" aria-live="polite">
+                    Источник заполненных значений: ручной ввод
+                </p>
+                <p id="wellbeingMessage" class="settings-message" role="status" aria-live="polite"></p>
+                <button class="btn-submit-auth" type="submit" id="saveWellbeingBtn">Сохранить показатели</button>
+                </form>
+            </div>
+        </details>
+
+        <!-- Блок 2: Панель AI-Коуча (Главный хаб анализа) -->
+        <section class="ai-coach-section">
+            <div class="ai-card">
+                <div class="ai-card-header">
+                    <div class="ai-avatar">
+                        <i class="fa-solid fa-robot"></i>
+                        <span class="status-indicator"></span>
+                    </div>
+                    <div>
+                        <h2>AI Coach Summary</h2>
+                        <p class="ai-subtitle">Персональная аналитика нагрузки</p>
+                    </div>
+                    <button id="runAnalysisBtn" class="btn-refresh" title="Обновить анализ">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                </div>
+                <div class="ai-card-body">
+                    <p id="aiConclusionsText" class="ai-text">Загрузка данных анализа...</p>
+                    <div id="aiLoadAssessment" class="ai-tag">Анализ...</div>
+                </div>
+                <div class="ai-card-footer">
+                    <a href="/chat" class="btn-secondary">Открыть чат с AI-Коучем <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Блок 3: Быстрые действия (CTA) -->
+        <section class="quick-actions-section">
+            <h2>Быстрые действия</h2>
+            <div class="actions-grid">
+                <button class="action-card primary" id="addWorkoutBtn">
+                    <i class="fa-solid fa-plus-circle"></i>
+                    <span>Добавить тренировку</span>
+                </button>
+                <button class="action-card garmin-sync-btn" id="garminSyncManualBtn">
+                    <i class="fa-brands fa-garmin"></i>
+                    <span>Синхронизация с Garmin</span>
+                </button>
+                <button class="action-card" id="profileSettingsBtn">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Профиль и цели</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Блок 4: Интерактивный календарь -->
+        <section class="calendar-section">
+            <div class="calendar-header">
+                <h2>Дневник активности</h2>
+                <div class="calendar-controls">
+                    <select id="yearSelector" class="year-select">
+                        <!-- Года заполним через JavaScript динамически -->
+                    </select>
+                    <div class="view-switchers">
+                        <button class="switch-btn active" data-view="week">Неделя</button>
+                        <button class="switch-btn" data-view="month">Месяц</button>
+                        <button class="switch-btn" data-view="year">Год</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Динамический заголовок периода (например: "Ноябрь 2026" или "02.11 - 08.11") -->
+            <div id="calendarPeriodTitle" class="calendar-period-title">--</div>
+            <p id="activityDiaryStatus" class="activity-diary-status" aria-live="polite"></p>
+            <div class="calendar-grid" id="calendarGrid">
+                <!-- Календарная сетка генерируется динамически из JS -->
+            </div>
+        </section>
+    </div>
+
+    <!-- Модальное окно для суточной активности -->
+    <div id="dayDetailModal" class="modal">
+        <div class="modal-content day-detail-modal-content">
+            <span class="close-modal">&times;</span>
+            <h3 id="modalDateTitle">Детали за день</h3>
+            <div id="modalActivitiesList" class="modal-body">
+                <!-- Список тренировок за конкретный день -->
+            </div>
+        </div>
+    </div>
+
+    <div id="addWorkoutModal" class="modal" style="display: none;">
+        <section
+            class="modal-content workout-modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="addWorkoutTitle"
+        >
+            <button type="button" class="profile-modal-close" id="closeAddWorkoutModal" aria-label="Закрыть">&times;</button>
+            <h2 id="addWorkoutTitle">Добавить тренировку</h2>
+            <form id="addWorkoutForm" class="settings-form">
+                <div class="settings-grid">
+                    <div class="form-group">
+                        <label for="workoutTitle">Название</label>
+                        <input class="form-input" id="workoutTitle" required maxlength="255" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutType">Вид тренировки</label>
+                        <select class="form-input" id="workoutType">
+                            <option value="">Не указан</option>
+                            <option value="strength">Силовая</option>
+                            <option value="running">Бег</option>
+                            <option value="cycling">Велоспорт</option>
+                            <option value="swimming">Плавание</option>
+                            <option value="boxing">Бокс / единоборства</option>
+                            <option value="other">Другое</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutStatus">Статус</label>
+                        <select class="form-input" id="workoutStatus">
+                            <option value="completed">Выполнена</option>
+                            <option value="planned">Запланирована</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutStartedAt">Дата и время</label>
+                        <input class="form-input" id="workoutStartedAt" type="datetime-local">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutDuration">Длительность, минуты</label>
+                        <input class="form-input" id="workoutDuration" type="number" min="0" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutDistance">Расстояние, км</label>
+                        <input class="form-input" id="workoutDistance" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutCalories">Калории, ккал</label>
+                        <input class="form-input" id="workoutCalories" type="number" min="0" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutAvgHeartRate">Средний пульс</label>
+                        <input class="form-input" id="workoutAvgHeartRate" type="number" min="0" max="250">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutMaxHeartRate">Максимальный пульс</label>
+                        <input class="form-input" id="workoutMaxHeartRate" type="number" min="0" max="250">
+                    </div>
+                    <div class="form-group">
+                        <label for="workoutPerceivedExertion">Субъективная нагрузка (0–10)</label>
+                        <input class="form-input" id="workoutPerceivedExertion" type="number" min="0" max="10" step="0.5">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="workoutNotes">Заметки</label>
+                    <textarea class="form-input settings-textarea" id="workoutNotes" rows="3"></textarea>
+                </div>
+                <p id="addWorkoutMessage" class="settings-message" role="status" aria-live="polite"></p>
+                <button class="btn-submit-auth" type="submit" id="saveWorkoutBtn">Сохранить тренировку</button>
+            </form>
+        </section>
+    </div>
+
+    <div id="profileSettingsModal" class="modal" style="display: none;">
+        <section
+            class="modal-content profile-modal-content"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profileModalTitle"
+        >
+            <button
+                type="button"
+                class="profile-modal-close"
+                id="closeProfileSettingsModal"
+                aria-label="Закрыть"
+            >&times;</button>
+            <h2 id="profileModalTitle">Профиль и цели</h2>
+            <div class="profile-tabs" role="tablist" aria-label="Разделы профиля">
+                <button
+                    type="button"
+                    class="profile-tab active"
+                    id="profileTabButton"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="profileTabPanel"
+                    data-profile-tab="profile"
+                >Профиль спортсмена</button>
+                <button
+                    type="button"
+                    class="profile-tab"
+                    id="connectionsTabButton"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="connectionsTabPanel"
+                    data-profile-tab="connections"
+                >Подключения</button>
+            </div>
+
+            <div id="profileTabPanel" class="profile-tab-panel" role="tabpanel" aria-labelledby="profileTabButton">
+                <form id="athleteProfileForm" class="settings-form">
+                    <fieldset class="settings-fieldset">
+                        <legend>Личные данные</legend>
+                        <div class="settings-grid">
+                            <div class="form-group">
+                                <label for="profileDateOfBirth">Дата рождения</label>
+                                <input class="form-input" id="profileDateOfBirth" name="date_of_birth" type="date">
+                                <small>Нужна для расчёта возраста и персонализации плана.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="profileAge">Возраст</label>
+                                <input class="form-input" id="profileAge" type="text" readonly placeholder="Рассчитается автоматически">
+                            </div>
+                            <div class="form-group">
+                                <label for="profileSex">Пол</label>
+                                <select class="form-input" id="profileSex" name="sex">
+                                    <option value="">Не указан</option>
+                                    <option value="female">Женский</option>
+                                    <option value="male">Мужской</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="profileAgeGroup">Возрастная группа</label>
+                                <input class="form-input" id="profileAgeGroup" name="age_group" type="text" maxlength="50">
+                            </div>
+                            <div class="form-group">
+                                <label for="profileHeight">Рост, см</label>
+                                <input class="form-input" id="profileHeight" name="height_cm" type="number" min="0" step="0.1">
+                            </div>
+                            <div class="form-group">
+                                <label for="profileWeight">Вес, кг</label>
+                                <input class="form-input" id="profileWeight" name="weight_kg" type="number" min="0.1" step="0.1">
+                            </div>
+
+                            <section class="profile-weight-history">
+                                <h3>История веса</h3>
+                                <div
+                                    id="weightHistoryList"
+                                    class="profile-dynamic-list"
+                                    aria-live="polite"
+                                ></div>
+                                <button
+                                    type="button"
+                                    class="btn-secondary"
+                                    id="addWeightMeasurementBtn"
+                                >Добавить измерение</button>
+                                <div
+                                    id="weightHistoryChart"
+                                    class="profile-weight-chart"
+                                    role="img"
+                                    aria-label="График изменения веса"
+                                ></div>
+                            </section>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="settings-fieldset">
+                        <legend>Спорт и подготовка</legend>
+
+                        <div class="settings-grid">
+                            <div class="form-group">
+                                <label for="profileMainSport">Основной вид спорта</label>
+                                <input class="form-input" id="profileMainSport" type="text" maxlength="100" placeholder="Введите ваш основной вид спорта">
+                            </div>
+                            <div class="form-group">
+                                <label for="profileTrainingLevel">Уровень подготовки</label>
+                                <select class="form-input" id="profileTrainingLevel">
+                                    <option value="">Выберите уровень</option>
+                                    <option value="Начальный">Начальный</option>
+                                    <option value="Любительский">Любительский</option>
+                                    <option value="Средний">Средний</option>
+                                    <option value="Продвинутый">Продвинутый</option>
+                                    <option value="Соревновательный">Соревновательный</option>
+                                    <option value="Профессиональный">Профессиональный</option>
+                                    <option value="__custom__">Указать свой вариант</option>
+                                </select>
+                                <input
+                                    class="form-input"
+                                    id="profileTrainingLevelCustom"
+                                    type="text"
+                                    maxlength="100"
+                                    placeholder="Введите свой уровень подготовки"
+                                    aria-label="Свой уровень подготовки"
+                                    hidden
+                                >
+                            </div>
+                        </div>
+
+                        <div class="profile-dynamic-section">
+                            <h3>Опыт и тренировочный режим</h3>
+                            <p class="profile-section-help">Заполните сразу все подходящие поля — необязательные можно оставить пустыми.</p>
+                            <div class="settings-grid profile-experience-grid">
+                                <div class="form-group">
+                                    <label for="profileSportYears">Стаж в основном виде спорта, лет</label>
+                                    <input class="form-input" id="profileSportYears" type="number" min="0" step="0.5" placeholder="Например, 3">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileWeeklyTrainingFrequency">Тренировок в неделю</label>
+                                    <input class="form-input" id="profileWeeklyTrainingFrequency" type="number" min="1" max="21" step="1" placeholder="Например, 4">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileCompetitionExperience">Соревновательный опыт</label>
+                                    <input class="form-input" id="profileCompetitionExperience" type="text" maxlength="500" placeholder="Например, участвовал в городских стартах">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileOtherSports">Другие виды спорта</label>
+                                    <input class="form-input" id="profileOtherSports" type="text" maxlength="500" placeholder="Перечислите через запятую">
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="settings-fieldset">
+                        <legend>Показатели и планы</legend>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Физиологические и спортивные показатели</h3>
+                            <p class="profile-section-help">Заполните известные показатели. Если не знаете значение — оставьте поле пустым.</p>
+                            <div class="settings-grid profile-fixed-fields">
+                                <div class="form-group">
+                                    <label for="profileVo2Max">VO₂ max, мл/кг/мин</label>
+                                    <input class="form-input" id="profileVo2Max" type="number" min="0" step="0.1" placeholder="Например, 48">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileRestingHeartRate">Пульс в покое, уд/мин</label>
+                                    <input class="form-input" id="profileRestingHeartRate" type="number" min="0" max="250" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileMaxHeartRate">Максимальный пульс, уд/мин</label>
+                                    <input class="form-input" id="profileMaxHeartRate" type="number" min="0" max="250" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileThresholdHeartRate">Пороговый пульс, уд/мин</label>
+                                    <input class="form-input" id="profileThresholdHeartRate" type="number" min="0" max="250" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileThresholdPace">Темп на пороге, сек/км</label>
+                                    <input class="form-input" id="profileThresholdPace" type="number" min="0" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileBodyFat">Процент жира, %</label>
+                                    <input class="form-input" id="profileBodyFat" type="number" min="0" max="100" step="0.1">
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Основная цель</h3>
+                            <div class="form-group">
+                                <label for="profilePrimaryGoal">Основная тренировочная цель</label>
+                                <input
+                                    class="form-input"
+                                    id="profilePrimaryGoal"
+                                    type="text"
+                                    maxlength="500"
+                                    placeholder="Например, пробежать полумарафон"
+                                >
+                                <small>Опишите результат, к которому хотите прийти.</small>
+                            </div>
+                        </section>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Дополнительные цели</h3>
+                            <p class="profile-section-help">Можно заполнить несколько полей для одной или нескольких целей.</p>
+                            <div class="settings-grid profile-fixed-fields">
+                                <div class="form-group">
+                                    <label for="profileGoalEvent">Соревнование или событие</label>
+                                    <input class="form-input" id="profileGoalEvent" type="text" maxlength="200" placeholder="Например, Киевский полумарафон">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileGoalDate">Планируемая дата</label>
+                                    <input class="form-input" id="profileGoalDate" type="date">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileGoalDistance">Целевая дистанция, км</label>
+                                    <input class="form-input" id="profileGoalDistance" type="number" min="0" step="0.1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileGoalResult">Желаемое время или результат</label>
+                                    <input class="form-input" id="profileGoalResult" type="text" maxlength="200" placeholder="Например, быстрее 2 часов">
+                                </div>
+                                <div class="form-group profile-field-full-width">
+                                    <label for="profileGoalMilestones">Промежуточные цели</label>
+                                    <textarea class="form-input" id="profileGoalMilestones" rows="3" placeholder="Каждую цель укажите с новой строки"></textarea>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Предпочтения</h3>
+                            <p class="profile-section-help">Укажите удобные дни и время, длительность и предпочитаемые занятия.</p>
+                            <div class="settings-grid profile-fixed-fields">
+                                <div class="form-group">
+                                    <label for="profilePreferredDays">Удобные дни</label>
+                                    <input class="form-input" id="profilePreferredDays" type="text" placeholder="Например, пн, ср, сб">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profilePreferredTime">Удобное время</label>
+                                    <input class="form-input" id="profilePreferredTime" type="text" placeholder="Например, утром или после 18:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profilePreferredDuration">Желаемая длительность, мин</label>
+                                    <input class="form-input" id="profilePreferredDuration" type="number" min="1" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileFavoriteWorkouts">Предпочитаемые тренировки</label>
+                                    <input class="form-input" id="profileFavoriteWorkouts" type="text" placeholder="Например, бег и силовые">
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Расписание и ограничения</h3>
+                            <p class="profile-section-help">Укажите доступность и ограничения, чтобы план учитывал ваш график.</p>
+                            <div class="settings-grid profile-fixed-fields">
+                                <div class="form-group">
+                                    <label for="profileUnavailableDays">Недоступные дни</label>
+                                    <input class="form-input" id="profileUnavailableDays" type="text" placeholder="Например, вт, чт">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileMaxWeeklySessions">Максимум тренировок в неделю</label>
+                                    <input class="form-input" id="profileMaxWeeklySessions" type="number" min="1" max="21" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileMaxSessionDuration">Максимальная длительность, мин</label>
+                                    <input class="form-input" id="profileMaxSessionDuration" type="number" min="1" step="1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileAvailableEquipment">Доступное оборудование</label>
+                                    <input class="form-input" id="profileAvailableEquipment" type="text" placeholder="Например, гантели, велотренажёр">
+                                </div>
+                                <div class="form-group profile-field-full-width">
+                                    <label for="profileOtherConstraints">Другие ограничения</label>
+                                    <textarea class="form-input" id="profileOtherConstraints" rows="3" placeholder="Укажите важные условия или ограничения"></textarea>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="profile-dynamic-section">
+                            <h3>Восстановление</h3>
+                            <p class="profile-section-help">Эти сведения помогут учитывать самочувствие при планировании нагрузки.</p>
+                            <div class="settings-grid profile-fixed-fields">
+                                <div class="form-group">
+                                    <label for="profileAverageSleep">Средний сон, ч за ночь</label>
+                                    <input class="form-input" id="profileAverageSleep" type="number" min="0" max="24" step="0.1">
+                                </div>
+                                <div class="form-group">
+                                    <label for="profileStressLevel">Уровень стресса, из 10</label>
+                                    <input class="form-input" id="profileStressLevel" type="number" min="0" max="10" step="1">
+                                </div>
+                                <div class="form-group profile-field-full-width">
+                                    <label for="profileHealthLimitations">Травмы или ограничения по здоровью</label>
+                                    <textarea class="form-input" id="profileHealthLimitations" rows="2" placeholder="Только то, что важно учитывать в тренировках"></textarea>
+                                </div>
+                                <div class="form-group profile-field-full-width">
+                                    <label for="profilePostWorkoutFeeling">Самочувствие после тренировок</label>
+                                    <textarea class="form-input" id="profilePostWorkoutFeeling" rows="2" placeholder="Например, обычно восстанавливаюсь за день"></textarea>
+                                </div>
+                                <div class="form-group profile-field-full-width">
+                                    <label for="profileRecoveryNotes">Дополнительные заметки</label>
+                                    <textarea class="form-input" id="profileRecoveryNotes" rows="2"></textarea>
+                                </div>
+                            </div>
+                        </section>
+                    </fieldset>
+                    <p id="profileFormMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    <button class="btn-submit-auth" type="submit" id="saveAthleteProfileBtn">Сохранить профиль</button>
+                </form>
+            </div>
+
+            <div id="connectionsTabPanel" class="profile-tab-panel" role="tabpanel" aria-labelledby="connectionsTabButton" hidden>
+                <section class="connection-card" aria-labelledby="accountSecurityTitle">
+                    <h3 id="accountSecurityTitle">Аккаунт</h3>
+                    <p>Вход выполнен как <strong id="accountEmail">—</strong></p>
+                    <form id="accountPasswordForm" class="settings-form">
+                        <div class="form-group">
+                            <label for="accountCurrentPassword">Текущий пароль</label>
+                            <input
+                                class="form-input"
+                                id="accountCurrentPassword"
+                                type="password"
+                                autocomplete="current-password"
+                                maxlength="1024"
+                                required
+                            >
+                        </div>
+                        <div class="form-group">
+                            <label for="accountNewPassword">Новый пароль</label>
+                            <input
+                                class="form-input"
+                                id="accountNewPassword"
+                                type="password"
+                                autocomplete="new-password"
+                                minlength="12"
+                                maxlength="1024"
+                                required
+                            >
+                            <small>Не менее 12 символов. Текущий пароль потребуется подтвердить.</small>
+                        </div>
+                        <button class="btn-submit-auth" type="submit" id="changeAccountPasswordBtn">Изменить пароль</button>
+                        <p id="accountPasswordMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    </form>
+
+                    <div class="account-delete-section">
+                        <h4>Удаление аккаунта</h4>
+                        <p>Аккаунт и все связанные данные, включая тренировки, профиль, историю Garmin и подключения, будут удалены без возможности восстановления.</p>
+                        <div class="form-group">
+                            <label for="accountDeletePassword">Подтвердите текущим паролем</label>
+                            <input
+                                class="form-input"
+                                id="accountDeletePassword"
+                                type="password"
+                                autocomplete="current-password"
+                                maxlength="1024"
+                            >
+                        </div>
+                        <button class="btn-danger-secondary" type="button" id="deleteAccountBtn">Удалить аккаунт и все данные</button>
+                        <p id="accountDeleteMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    </div>
+                </section>
+
+                <section class="connection-card" aria-labelledby="geminiConnectionTitle">
+                    <h3 id="geminiConnectionTitle">Gemini</h3>
+                    <p id="geminiCredentialStatus" class="connection-status" role="status">Проверка подключения...</p>
+                    <form id="geminiCredentialForm" class="settings-form">
+                        <div class="form-group">
+                            <label for="geminiApiKey">Gemini API Key</label>
+                            <input
+                                class="form-input"
+                                id="geminiApiKey"
+                                type="password"
+                                autocomplete="new-password"
+                                maxlength="4096"
+                                placeholder="Введите новый ключ для сохранения или замены"
+                            >
+                            <small>Ключ не отображается после сохранения и хранится в зашифрованном виде.</small>
+                        </div>
+                        <div class="connection-actions">
+                            <button class="btn-submit-auth" type="submit" id="saveGeminiCredentialBtn">Сохранить ключ</button>
+                            <button class="btn-danger-secondary" type="button" id="deleteGeminiCredentialBtn" disabled>Удалить ключ</button>
+                        </div>
+                        <p id="geminiCredentialMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+
+                <section class="connection-card" aria-labelledby="garminConnectionTitle">
+                    <h3 id="garminConnectionTitle">Garmin Connect</h3>
+                    <p id="garminCredentialStatus" class="connection-status" role="status">Проверка подключения...</p>
+                    <form id="garminCredentialForm" class="settings-form">
+                        <div class="form-group">
+                            <label for="garminEmail">Garmin Email</label>
+                            <input
+                                class="form-input"
+                                id="garminEmail"
+                                type="email"
+                                autocomplete="username"
+                                maxlength="320"
+                                placeholder="Введите email Garmin"
+                            >
+                        </div>
+                        <div class="form-group">
+                            <label for="garminPassword">Garmin Password</label>
+                            <input
+                                class="form-input"
+                                id="garminPassword"
+                                type="password"
+                                autocomplete="new-password"
+                                maxlength="1024"
+                                placeholder="Введите пароль для сохранения или замены"
+                            >
+                        </div>
+                        <small>Учётные данные привязаны к вашему аккаунту и хранятся в зашифрованном виде.</small>
+                        <div class="connection-actions">
+                            <button class="btn-submit-auth" type="submit" id="saveGarminCredentialBtn">Сохранить данные</button>
+                            <button class="btn-danger-secondary" type="button" id="deleteGarminCredentialBtn" disabled>Удалить данные</button>
+                        </div>
+                        <p id="garminCredentialMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    </form>
+                    <form id="garminAutoSyncForm" class="settings-form">
+                        <label class="auto-sync-toggle" for="garminAutoSyncEnabled">
+                            <span>
+                                <strong>Автоматическая синхронизация с Garmin</strong>
+                                <small>Запуск по времени Киева (Europe/Kyiv).</small>
+                            </span>
+                            <input
+                                id="garminAutoSyncEnabled"
+                                type="checkbox"
+                                role="switch"
+                                aria-label="Автоматическая синхронизация с Garmin"
+                                disabled
+                            >
+                        </label>
+                        <div class="settings-grid">
+                            <div class="form-group">
+                                <label for="garminAutoSyncTime1">Первое время (Киев)</label>
+                                <input class="form-input" id="garminAutoSyncTime1" type="time" value="07:00" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="garminAutoSyncTime2">Второе время (Киев)</label>
+                                <input class="form-input" id="garminAutoSyncTime2" type="time" value="22:00" required>
+                            </div>
+                        </div>
+                        <small id="garminAutoSyncHint">Сначала сохраните данные Garmin Connect.</small>
+                        <button class="btn-submit-auth" type="submit" id="saveGarminAutoSyncBtn">Сохранить расписание</button>
+                        <p id="garminAutoSyncMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+                <p class="secure-transport-note">Секреты можно отправлять только через HTTPS. Для локальной разработки разрешён localhost.</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- Модальное окно авторизации / регистрации -->
+    <div id="authModal" class="modal" style="display: none;">
+        <div class="modal-content auth-modal-box">
+            <span class="close-modal" id="closeAuthModal">&times;</span>
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab-btn active" id="tabLoginBtn">Вход</button>
+                <button type="button" class="auth-tab-btn" id="tabRegisterBtn">Регистрация</button>
+            </div>
+
+            <!-- Форма входа -->
+            <form id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" class="form-input" placeholder="athlete@example.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Пароль</label>
+                    <input type="password" id="loginPassword" class="form-input" placeholder="••••••••••••" required autocomplete="current-password">
+                </div>
+                <div id="loginError" class="auth-error-msg" style="display: none;"></div>
+                <button type="submit" class="btn-submit-auth" id="loginSubmitBtn">
+                    <i class="fa-solid fa-right-to-bracket"></i> Войти
+                </button>
+            </form>
+
+            <!-- Форма регистрации -->
+            <form id="registerForm" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label for="registerName">Имя атлета</label>
+                    <input type="text" id="registerName" class="form-input" placeholder="Иван Иванов" autocomplete="name">
+                </div>
+                <div class="form-group">
+                    <label for="registerEmail">Email</label>
+                    <input type="email" id="registerEmail" class="form-input" placeholder="athlete@example.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="registerPassword">Пароль (минимум 12 символов)</label>
+                    <input type="password" id="registerPassword" class="form-input" placeholder="Минимум 12 символов" minlength="12" required autocomplete="new-password">
+                </div>
+                <div id="registerError" class="auth-error-msg" style="display: none;"></div>
+                <button type="submit" class="btn-submit-auth" id="registerSubmitBtn">
+                    <i class="fa-solid fa-user-plus"></i> Создать аккаунт
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js?v=20261206-wellbeing-toggle"></script>
+</body>
+</html>

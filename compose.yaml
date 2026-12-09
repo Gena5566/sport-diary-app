@@ -1,0 +1,36 @@
+services:
+  app:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: sqlite:////data/sql_app.db
+      APP_DATA_DIR: /data
+      GARMIN_TOKEN_DIR: /data/.secrets/garmin
+      SECRET_KEY: ${SECRET_KEY:-}
+      GEMINI_CREDENTIALS_KEY: ${GEMINI_CREDENTIALS_KEY:-}
+      GARMIN_CREDENTIALS_KEY: ${GARMIN_CREDENTIALS_KEY:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TZ: ${TZ:-Europe/Kyiv}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - sport_diary_data:/data
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  sport_diary_data:
+    external: true
+    name: sport_diary_data

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <title>AI Coach — Sport Diary</title>
+    <link rel="stylesheet" href="/styles.css?v=20261202-ai-chat">
+</head>
+<body class="chat-page">
+    <main class="chat-app">
+        <header class="chat-header">
+            <div>
+                <a class="chat-back-link" href="/">← Дневник</a>
+                <h1>AI Coach</h1>
+                <p>Персональный тренер с учётом профиля и тренировочной истории</p>
+            </div>
+            <button id="newConversationButton" class="chat-new-button" type="button">
+                Новый диалог
+            </button>
+        </header>
+
+        <div class="chat-layout">
+            <aside class="chat-sidebar" aria-label="История диалогов">
+                <h2>Диалоги</h2>
+                <div id="conversationList" class="chat-conversation-list"></div>
+            </aside>
+
+            <section class="chat-panel" aria-label="Диалог с AI-тренером">
+                <div id="chatStatus" class="chat-status" role="status" aria-live="polite">
+                    Загрузка диалогов…
+                </div>
+                <button id="loadOlderButton" class="chat-load-older" type="button" hidden>
+                    Загрузить предыдущие сообщения
+                </button>
+                <div id="messageList" class="chat-messages" aria-live="polite"></div>
+                <form id="chatForm" class="chat-composer">
+                    <label class="sr-only" for="chatInput">Сообщение AI-тренеру</label>
+                    <textarea
+                        id="chatInput"
+                        name="message"
+                        rows="2"
+                        maxlength="8000"
+                        placeholder="Напишите о тренировке, самочувствии или цели…"
+                        required
+                    ></textarea>
+                    <button id="sendButton" type="submit">Отправить</button>
+                </form>
+                <p class="chat-disclaimer">
+                    AI Coach не заменяет врача. При боли, травме или опасных симптомах
+                    обратитесь к медицинскому специалисту.
+                </p>
+            </section>
+        </div>
+    </main>
+    <script src="/chat.js?v=20261202-ai-chat" defer></script>
+</body>
+</html>

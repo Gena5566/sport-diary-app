@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+python-dotenv
+pwdlib[argon2]
+PyJWT
+email-validator
+alembic==1.20.1
+google-genai
+garminconnect
+tzdata
+fitparse
+httpx==0.28.1
+cryptography

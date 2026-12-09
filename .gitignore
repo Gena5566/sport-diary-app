@@ -1,0 +1,48 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+.secrets/
+garmin_tokens.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+.venv/
+.venv-*/
+venv/
+node_modules/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+/data/
+*.db-*
+*.sqlite-*
+backups/
+diagnostics/
+.tmp/
+project_code_bundle.txt
+sport_diary_selected_files.zip
+
+# IDE
+.idea/
+.vscode/
+.trae/
+.continue/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+*.bak
+*.backup*
+*.before_*
+
+# Local archives and generated exports
+*.zip

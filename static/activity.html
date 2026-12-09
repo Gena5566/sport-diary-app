@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sport Diary — Последняя активность</title>
+    <link rel="stylesheet" href="/styles.css?v=20261204-strength-details">
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <main class="app-container activity-page">
+        <header class="activity-page-header">
+            <a href="/" class="activity-back-link">
+                <i class="fa-solid fa-arrow-left"></i>
+                На главную
+            </a>
+            <h1 id="activityPageTitle">Последняя активность</h1>
+            <p id="activityPageDescription">Подробная информация о последней тренировке Garmin Connect</p>
+        </header>
+
+        <section id="activityLoading" class="activity-message">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            Загрузка данных активности...
+        </section>
+
+        <section id="activityError" class="activity-message" hidden></section>
+
+        <div id="activityContent" hidden>
+            <section class="activity-summary-card">
+                <div class="activity-summary-icon">
+                    <i class="fa-solid fa-person-running"></i>
+                </div>
+                <div>
+                    <span class="activity-eyebrow">Последняя тренировка</span>
+                    <h2 id="activityTitle">—</h2>
+                    <p id="activityType">—</p>
+                    <p id="activityDate">—</p>
+                </div>
+            </section>
+
+            <section id="activityEditSection" class="activity-edit-section" hidden>
+                <button id="editActivityButton" class="btn-secondary" type="button">
+                    <i class="fa-solid fa-pen"></i>
+                    Редактировать тренировку
+                </button>
+                <form id="activityEditForm" class="activity-edit-form" hidden>
+                    <h2>Редактирование тренировки</h2>
+                    <div class="activity-edit-grid">
+                        <label>
+                            Название
+                            <input id="editActivityTitle" name="title" maxlength="255" required>
+                        </label>
+                        <label>
+                            Вид тренировки
+                            <input id="editActivityType" name="training_type" maxlength="100">
+                        </label>
+                        <label>
+                            Статус
+                            <select id="editActivityStatus" name="status">
+                                <option value="completed">Выполнена</option>
+                                <option value="planned">Запланирована</option>
+                            </select>
+                        </label>
+                        <label>
+                            Дата и время
+                            <input id="editActivityStartedAt" name="started_at" type="datetime-local">
+                        </label>
+                        <label>
+                            Время окончания
+                            <input id="editActivityEndedAt" name="ended_at" type="datetime-local">
+                        </label>
+                        <label>
+                            Длительность, часы
+                            <input id="editActivityDurationHours" name="duration_hours" type="number" min="0" step="1" inputmode="numeric">
+                        </label>
+                        <label>
+                            Длительность, минуты
+                            <input id="editActivityDurationMinutes" name="duration_minutes" type="number" min="0" max="59" step="1" inputmode="numeric">
+                        </label>
+                        <label>
+                            Расстояние, метров
+                            <input id="editActivityDistance" name="distance_meters" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Калории
+                            <input id="editActivityCalories" name="calories" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Средний пульс
+                            <input id="editActivityAvgHeartRate" name="avg_heart_rate" type="number" min="0" max="250" step="any">
+                        </label>
+                        <label>
+                            Максимальный пульс
+                            <input id="editActivityMaxHeartRate" name="max_heart_rate" type="number" min="0" max="250" step="any">
+                        </label>
+                        <label>
+                            Средняя скорость, м/с
+                            <input id="editActivityAvgSpeed" name="avg_speed" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Максимальная скорость, м/с
+                            <input id="editActivityMaxSpeed" name="max_speed" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Средний темп, секунд/км
+                            <input id="editActivityPace" name="avg_pace_seconds_per_km" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Набор высоты, метров
+                            <input id="editActivityElevationGain" name="elevation_gain_meters" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Потеря высоты, метров
+                            <input id="editActivityElevationLoss" name="elevation_loss_meters" type="number" min="0" step="any">
+                        </label>
+                        <label>
+                            Интенсивность
+                            <input id="editActivityIntensity" name="intensity" maxlength="50">
+                        </label>
+                        <label>
+                            Субъективная нагрузка (0–10)
+                            <input id="editActivityExertion" name="perceived_exertion" type="number" min="0" max="10" step="any">
+                        </label>
+                        <label class="activity-edit-wide">
+                            Описание
+                            <textarea id="editActivityDescription" name="description" rows="3"></textarea>
+                        </label>
+                        <label class="activity-edit-wide">
+                            Заметки
+                            <textarea id="editActivityNotes" name="notes" rows="3"></textarea>
+                        </label>
+                    </div>
+                    <p id="activityEditMessage" class="activity-edit-message" aria-live="polite"></p>
+                    <div class="activity-edit-actions">
+                        <button id="saveActivityButton" class="activity-edit-primary" type="submit">Сохранить</button>
+                        <button id="cancelActivityEditButton" class="activity-edit-cancel" type="button">Отмена</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="activity-section">
+                <h2>Основные показатели</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-clock"></i>
+                        <span>Длительность</span>
+                        <strong id="durationValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-route"></i>
+                        <span>Расстояние</span>
+                        <strong id="distanceValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-fire"></i>
+                        <span>Калории</span>
+                        <strong id="caloriesValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Средний темп</span>
+                        <strong id="paceValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Частота сердечных сокращений</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                        <span>Средний пульс</span>
+                        <strong id="avgHeartRateValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-heart"></i>
+                        <span>Максимальный пульс</span>
+                        <strong id="maxHeartRateValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Скорость</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-gauge"></i>
+                        <span>Средняя скорость</span>
+                        <strong id="avgSpeedValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Максимальная скорость</span>
+                        <strong id="maxSpeedValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Рельеф</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-mountain"></i>
+                        <span>Набор высоты</span>
+                        <strong id="elevationGainValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-arrow-down"></i>
+                        <span>Потеря высоты</span>
+                        <strong id="elevationLossValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Эффект тренировки</h2>
+                <p id="trainingEffectSyncStatus" class="activity-data-status" role="status" hidden></p>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                        <span>Аэробный эффект</span>
+                        <strong id="aerobicEffectValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Анаэробный эффект</span>
+                        <strong id="anaerobicEffectValue">—</strong>
+                    </article>
+                </div>
+                <div class="activity-details activity-training-benefit">
+                    <p>
+                        <span>Польза тренировки:</span>
+                        <strong id="trainingBenefitValue">—</strong>
+                    </p>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Высота</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-arrow-down"></i>
+                        <span>Минимальная</span>
+                        <strong id="minElevationValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-arrow-up"></i>
+                        <span>Максимальная</span>
+                        <strong id="maxElevationValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-mountain"></i>
+                        <span>Средняя</span>
+                        <strong id="avgElevationValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Температура</h2>
+                <div class="activity-metrics-grid">
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-temperature-low"></i>
+                        <span>Минимальная</span>
+                        <strong id="minTemperatureValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-temperature-high"></i>
+                        <span>Максимальная</span>
+                        <strong id="maxTemperatureValue">—</strong>
+                    </article>
+                    <article class="activity-metric-card">
+                        <i class="fa-solid fa-temperature-half"></i>
+                        <span>Средняя</span>
+                        <strong id="avgTemperatureValue">—</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Время в зонах ЧСС</h2>
+                <p id="heartRateZonesSyncStatus" class="activity-data-status" role="status" hidden></p>
+                <div id="heartRateZones" class="activity-zones">
+                    <p class="activity-zones-empty">Нет данных о зонах ЧСС</p>
+                </div>
+            </section>
+
+            <section id="activityStrengthSection" class="activity-section" hidden>
+                <h2>Силовая тренировка</h2>
+                <p id="strengthSyncStatus" class="activity-data-status" role="status" hidden></p>
+                <div id="strengthSummary" class="activity-strength-summary"></div>
+                <div id="garminStrengthSets"></div>
+                <div id="activitySegments" class="activity-segments"></div>
+            </section>
+
+            <section class="activity-section">
+                <h2>Дополнительная информация</h2>
+                <div class="activity-details">
+                    <p><span>Статус:</span> <strong id="statusValue">—</strong></p>
+                    <p><span>Интенсивность:</span> <strong id="intensityValue">—</strong></p>
+                    <p><span>Субъективная нагрузка:</span> <strong id="exertionValue">—</strong></p>
+                    <p><span>Время окончания:</span> <strong id="endedAtValue">—</strong></p>
+                    <p><span>ID активности Garmin:</span> <strong id="activityIdValue">—</strong></p>
+                    <p><span>Запись создана:</span> <strong id="createdAtValue">—</strong></p>
+                    <p><span>Последнее обновление:</span> <strong id="updatedAtValue">—</strong></p>
+                </div>
+                <div id="activityDescriptionBlock" class="activity-notes" hidden>
+                    <h3>Описание</h3>
+                    <p id="activityDescription"></p>
+                </div>
+                <div id="activityNotesBlock" class="activity-notes" hidden>
+                    <h3>Заметки</h3>
+                    <p id="activityNotes"></p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="/activity.js?v=20261204-strength-details"></script>
+</body>
+</html>

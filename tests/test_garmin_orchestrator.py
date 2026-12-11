@@ -59,6 +59,118 @@ def test_sync_status_and_lock_state_are_scoped_per_user(monkeypatch, caplog):
     assert orchestrator.get_sync_status(3)["status"] == "idle"
 
 
+def test_submitted_sync_returns_while_worker_runs(monkeypatch):
+    worker_started = threading.Event()
+    release_worker = threading.Event()
+    worker_finished = threading.Event()
+    user_id = 9901
+
+    def run_sync(submitted_user_id):
+        assert submitted_user_id == user_id
+        worker_started.set()
+        assert release_worker.wait(timeout=5)
+        result = {
+            "status": "success",
+            "user_id": submitted_user_id,
+            "errors": [],
+        }
+        orchestrator._store_status(submitted_user_id, result)
+        worker_finished.set()
+        return result
+
+    monkeypatch.setattr(
+        orchestrator,
+        "run_garmin_sync_with_session",
+        run_sync,
+    )
+
+    queued = orchestrator.submit_garmin_sync(user_id)
+    assert queued["status"] in {"queued", "running"}
+    assert worker_started.wait(timeout=2)
+    with pytest.raises(orchestrator.GarminSyncAlreadyRunning):
+        orchestrator.submit_garmin_sync(user_id)
+
+    release_worker.set()
+    assert worker_finished.wait(timeout=2)
+    assert orchestrator.get_sync_status(user_id)["status"] == "success"
+
+
+def test_persistent_sync_job_advances_through_bounded_stages(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    db = sessionmaker(bind=engine)()
+    db.add(User(id=1, email="athlete@example.test", hashed_password="x"))
+    db.commit()
+
+    class ActivityService:
+        def __init__(self, db, user_id):
+            self.db = db
+            self.user_id = user_id
+
+        def sync_activities_page(self, offset, page_size, details_batch_size):
+            assert page_size == orchestrator._ACTIVITY_PAGE_SIZE
+            assert details_batch_size == orchestrator._DETAILS_BATCH_SIZE
+            return {
+                "status": "success",
+                "complete": offset > 0,
+                "next_offset": offset + page_size,
+            }
+
+        def sync_activity_details_batch(self, batch_size):
+            assert batch_size == orchestrator._DETAILS_BATCH_SIZE
+            return {
+                "error_count": 0,
+                "processed_count": 0,
+                "pending_count": 0,
+                "unattempted_count": 0,
+            }
+
+    class DailyService:
+        METRIC_TYPES = ("steps", "sleep")
+
+        def __init__(self, db, user_id):
+            self.db = db
+            self.user_id = user_id
+
+        def sync_daily_metric_batch(self, metric_type, max_days):
+            assert max_days == orchestrator._METRIC_BATCH_DAYS
+            return {"status": "success", "is_complete": True}
+
+    monkeypatch.setattr(orchestrator, "GarminSyncService", ActivityService)
+    monkeypatch.setattr(orchestrator, "GarminDailySyncService", DailyService)
+
+    try:
+        created = orchestrator.create_garmin_sync_job(db, user_id=1)
+        assert created["status"] == "queued"
+        assert orchestrator.create_garmin_sync_job(db, user_id=1) == created
+
+        first = orchestrator.process_garmin_sync_job(db, user_id=1)
+        assert (first["status"], first["stage"], first["activity_offset"]) == (
+            "running",
+            "activities",
+            orchestrator._ACTIVITY_PAGE_SIZE,
+        )
+        second = orchestrator.process_garmin_sync_job(db, user_id=1)
+        assert second["stage"] == "details"
+        third = orchestrator.process_garmin_sync_job(db, user_id=1)
+        assert third["stage"] == "metrics"
+        fourth = orchestrator.process_garmin_sync_job(db, user_id=1)
+        assert fourth["status"] == "running"
+        finished = orchestrator.process_garmin_sync_job(db, user_id=1)
+
+        assert finished["status"] == "success"
+        assert finished["finished_at"] is not None
+        assert orchestrator.get_garmin_sync_job_status(db, 1) == finished
+    finally:
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
 def test_scheduler_uses_kyiv_timezone():
     from app.services.sync_scheduler import KYIV_TZ
 

@@ -1299,6 +1299,10 @@ test('Кнопка запускает ручную синхронизацию и
             return syncResponse.promise;
         }
 
+        if (String(url).endsWith('/sync/step')) {
+            return Promise.resolve(jsonResponse({ status: 'success' }));
+        }
+
         if (String(url).includes('/metrics')) {
             resolveMetricsRequested();
             return metricsResponse.promise;
@@ -1315,8 +1319,11 @@ test('Кнопка запускает ручную синхронизацию и
 
     syncResponse.resolve({
         ok: true,
-        status: 200,
-        json: async () => ({ status: 'success' })
+        status: 202,
+        json: async () => ({
+            status: 'queued',
+            execution_mode: 'browser_batches'
+        })
     });
 
     await metricsRequested;
@@ -1331,6 +1338,10 @@ test('Кнопка запускает ручную синхронизацию и
         calls[0].options.headers['X-CSRF-Token'],
         'sync-csrf-token'
     );
+    const stepCall = calls.find(call => call.url.endsWith('/sync/step'));
+    assert.ok(stepCall);
+    assert.equal(stepCall.options.method, 'POST');
+    assert.equal(stepCall.options.headers['X-CSRF-Token'], 'sync-csrf-token');
     assert.ok(
         calls.some(call => call.url.includes('/metrics')),
         'После синхронизации показатели должны быть загружены заново'

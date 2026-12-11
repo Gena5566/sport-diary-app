@@ -697,6 +697,7 @@ class GarminDailySyncService:
         source: DataSource,
         connection: GarminConnection,
         user_timezone: str,
+        max_days: int | None = None,
     ) -> dict:
         cursor = self._get_cursor(connection.id, metric_type)
         start_day, end_day, initial = self._date_range(
@@ -710,6 +711,9 @@ class GarminDailySyncService:
                 today - timedelta(days=30),
             )
             initial = True
+
+        if max_days is not None:
+            end_day = min(end_day, start_day + timedelta(days=max_days - 1))
 
         sync_run = SyncRun(
             connection_id=connection.id,
@@ -844,6 +848,63 @@ class GarminDailySyncService:
                 "updated_count": updated_count,
                 "error": str(exc),
             }
+
+    def sync_daily_metric_batch(
+        self,
+        metric_type: str,
+        max_days: int = 14,
+    ) -> dict:
+        """Synchronize a bounded date range for one metric type."""
+        if metric_type not in self.METRIC_TYPES:
+            raise ValueError(f"Unsupported Garmin metric type: {metric_type}")
+        if max_days < 1:
+            raise ValueError("max_days must be greater than zero.")
+
+        user = self._get_user()
+        source = self._get_or_create_source()
+        connection = self._get_or_create_connection()
+
+        try:
+            login_result = self.garmin.login()
+        except Exception as exc:
+            connection.status = "disconnected"
+            connection.updated_at = utc_now()
+            self.db.commit()
+            raise GarminDailySyncError(
+                f"Ошибка авторизации Garmin Connect: {exc}"
+            ) from exc
+
+        if not login_result or self.garmin.api is None:
+            connection.status = "disconnected"
+            connection.updated_at = utc_now()
+            self.db.commit()
+            raise GarminDailySyncError(
+                "Не удалось авторизоваться в Garmin Connect "
+                "или Garmin API не был инициализирован."
+            )
+
+        self._daily_cache = {}
+        result = self._sync_one_metric(
+            metric_type=metric_type,
+            source=source,
+            connection=connection,
+            user_timezone=user.timezone or "Europe/Kyiv",
+            max_days=max_days,
+        )
+        today = datetime.now(
+            ZoneInfo(user.timezone or "Europe/Kyiv")
+        ).date()
+        result["is_complete"] = (
+            result.get("status") == "success"
+            and result.get("processed_through") is not None
+            and date.fromisoformat(result["processed_through"]) >= today
+        )
+        if result["is_complete"]:
+            connection.status = "connected"
+            connection.last_sync_at = utc_now()
+            connection.updated_at = connection.last_sync_at
+            self.db.commit()
+        return result
 
     def sync_daily_metrics(self) -> dict:
         """

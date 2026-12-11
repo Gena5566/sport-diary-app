@@ -18,6 +18,8 @@ from app.models.models import GarminConnection, User, Workout
 from app.services.garmin_credentials import encrypt_garmin_credentials
 from app.services.garmin_credentials import (
     GarminCredentialsError,
+    _cipher,
+    _persist_user_garmin_tokens,
     _garmin_token_root,
     create_user_garmin_service,
     delete_user_garmin_tokens,
@@ -94,7 +96,7 @@ def authenticate(client, user_id=1, csrf="garmin-csrf-token"):
     ],
 )
 def test_garmin_get_routes_require_authentication(garmin_api_context, path):
-    client, _ = garmin_api_context
+    client, db = garmin_api_context
 
     response = client.get(path)
 
@@ -309,7 +311,7 @@ def test_auto_sync_rejects_malformed_time(garmin_api_context):
 @pytest.mark.parametrize(
     ("path", "target"),
     [
-        ("/api/v1/garmin/sync?user_id=2", "run_garmin_sync_with_session"),
+        ("/api/v1/garmin/sync?user_id=2", "submit_garmin_sync"),
         ("/api/v1/garmin/sync/sleep?user_id=2", "run_garmin_sleep_sync_with_session"),
     ],
 )
@@ -319,21 +321,100 @@ def test_garmin_sync_targets_current_user_only(
     path,
     target,
 ):
-    client, _ = garmin_api_context
+    client, db = garmin_api_context
     csrf = authenticate(client, user_id=1)
     received_ids = []
 
+    if target == "submit_garmin_sync":
+        db.add(GarminConnection(
+            user_id=1,
+            encrypted_credentials="encrypted",
+        ))
+        db.commit()
+
     def run_sync(user_id):
         received_ids.append(user_id)
-        return {"status": "success", "user_id": user_id}
+        status = "queued" if target == "submit_garmin_sync" else "success"
+        return {"status": status, "user_id": user_id}
 
     monkeypatch.setattr(f"app.api.garmin.{target}", run_sync)
 
     response = client.post(path, headers={"X-CSRF-Token": csrf})
 
-    assert response.status_code == 200
+    expected_status_code = 202 if target == "submit_garmin_sync" else 200
+    assert response.status_code == expected_status_code
     assert response.json()["user_id"] == 1
     assert received_ids == [1]
+
+
+def test_garmin_sync_requires_saved_credentials(garmin_api_context):
+    client, _ = garmin_api_context
+    csrf = authenticate(client, user_id=1)
+
+    response = client.post(
+        "/api/v1/garmin/sync",
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 409
+    assert "сохраните данные garmin" in response.json()["detail"].lower()
+
+
+def test_garmin_sync_creates_persistent_job_on_vercel(
+    garmin_api_context,
+    monkeypatch,
+):
+    client, db = garmin_api_context
+    csrf = authenticate(client, user_id=1)
+    db.add(GarminConnection(
+        user_id=1,
+        encrypted_credentials=encrypt_garmin_credentials(
+            "garmin@example.com",
+            "garmin-password",
+        ),
+    ))
+    db.commit()
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr(
+        "app.api.garmin.create_garmin_sync_job",
+        lambda db, user_id: {"job_id": 12, "status": "queued"},
+    )
+
+    response = client.post(
+        "/api/v1/garmin/sync",
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "job_id": 12,
+        "status": "queued",
+        "execution_mode": "browser_batches",
+    }
+
+
+def test_garmin_sync_step_is_user_scoped_and_csrf_protected(
+    garmin_api_context,
+    monkeypatch,
+):
+    client, _ = garmin_api_context
+    csrf = authenticate(client, user_id=1)
+    monkeypatch.setenv("VERCEL", "1")
+    requested_user_ids = []
+    monkeypatch.setattr(
+        "app.api.garmin.process_garmin_sync_job",
+        lambda db, user_id: requested_user_ids.append(user_id)
+        or {"status": "running"},
+    )
+
+    response = client.post(
+        "/api/v1/garmin/sync/step?user_id=2",
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "running"}
+    assert requested_user_ids == [1]
 
 
 def test_sync_status_is_authenticated_and_user_scoped(
@@ -552,6 +633,7 @@ def test_garmin_credential_status_and_delete_are_user_scoped(
     assert deleted.status_code == 200
     assert deleted.json() == {"provider": "garmin", "configured": False}
     assert db.query(GarminConnection).filter_by(user_id=1).one().encrypted_credentials is None
+    assert db.query(GarminConnection).filter_by(user_id=1).one().encrypted_tokens is None
     assert db.query(GarminConnection).filter_by(user_id=1).one().auto_sync_enabled is False
     assert db.query(GarminConnection).filter_by(user_id=2).one().encrypted_credentials
 
@@ -575,6 +657,43 @@ def test_garmin_token_cleanup_is_scoped_to_one_user(tmp_path, monkeypatch):
     assert not (user_one / "tokens.json").exists()
     assert (user_one / "keep.txt").exists()
     assert (user_two / "tokens.json").exists()
+
+
+def test_garmin_tokens_are_encrypted_in_database_and_restored(
+    garmin_api_context,
+    monkeypatch,
+    tmp_path,
+):
+    _, db = garmin_api_context
+    connection = GarminConnection(
+        user_id=1,
+        provider="garmin",
+        encrypted_credentials=encrypt_garmin_credentials(
+            "athlete@example.test",
+            "garmin-password",
+        ),
+    )
+    db.add(connection)
+    db.commit()
+    monkeypatch.setattr(
+        "app.services.garmin_credentials._garmin_token_root",
+        lambda: tmp_path,
+    )
+    token_file = tmp_path / "source.json"
+    token_payload = b'{"oauth1":"private-token","oauth2":"private-token"}'
+    token_file.write_bytes(token_payload)
+
+    _persist_user_garmin_tokens(db, 1, token_file)
+
+    db.refresh(connection)
+    assert connection.encrypted_tokens != token_payload.decode()
+    assert _cipher().decrypt(connection.encrypted_tokens.encode()) == token_payload
+
+    service = create_user_garmin_service(db, 1)
+    restored_file = service.tokenstore_path
+    assert restored_file is not None
+    assert restored_file.read_bytes() == token_payload
+    assert restored_file.stat().st_mode & 0o777 == 0o600
 
 
 def test_secure_transport_rejects_remote_http():

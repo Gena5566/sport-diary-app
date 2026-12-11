@@ -249,6 +249,66 @@ def test_empty_results_are_failed(setup_service):
     db.commit.assert_not_called()
 
 
+def test_daily_metric_batch_passes_the_range_limit(setup_service):
+    service, _, garmin, _ = setup_service
+    requested = []
+
+    def fake_sync_one_metric(
+        metric_type,
+        source,
+        connection,
+        user_timezone,
+        max_days=None,
+    ):
+        requested.append((metric_type, max_days))
+        return {
+            "data_type": metric_type,
+            "status": "success",
+            "processed_through": None,
+        }
+
+    service._sync_one_metric = fake_sync_one_metric
+
+    result = service.sync_daily_metric_batch("daily_steps", max_days=9)
+
+    assert requested == [("daily_steps", 9)]
+    assert result["is_complete"] is False
+    assert garmin.login_calls == 1
+
+
+def test_daily_metric_range_is_capped_to_requested_days(setup_service):
+    service, db, _, _ = setup_service
+    requested_dates = []
+    start_day = date(2026, 1, 1)
+    service._get_cursor = lambda connection_id, metric_type: None
+    service._date_range = lambda cursor, user_timezone: (
+        start_day,
+        date(2026, 1, 31),
+        True,
+    )
+    service._values_for_metric = (
+        lambda metric_type, day, user_timezone: (
+            requested_dates.append(day) or {},
+            None,
+        )
+    )
+    service._save_daily_values = lambda source_id, day, values: (0, 0)
+
+    result = service._sync_one_metric(
+        metric_type="daily_steps",
+        source=SimpleNamespace(id=20),
+        connection=SimpleNamespace(id=10),
+        user_timezone="Europe/Kyiv",
+        max_days=7,
+    )
+
+    assert len(requested_dates) == 7
+    assert requested_dates[0] == start_day
+    assert requested_dates[-1] == date(2026, 1, 7)
+    assert result["end_date"] == "2026-01-07"
+    assert db.commit.call_count >= 1
+
+
 def test_sleep_only_sync_does_not_run_other_metrics(setup_service):
     service, db, garmin, connection = setup_service
     called_metrics = []

@@ -73,6 +73,36 @@ def _decrypt_garmin_credentials(value: str) -> tuple[str, str]:
     return email, password
 
 
+def _persist_user_garmin_tokens(
+    db: Session,
+    user_id: int,
+    token_file: Path,
+) -> None:
+    if not token_file.is_file():
+        return
+
+    connection = (
+        db.query(GarminConnection)
+        .filter(GarminConnection.user_id == user_id)
+        .first()
+    )
+    if connection is None:
+        raise GarminCredentialsError(
+            "Garmin connection is unavailable."
+        )
+
+    try:
+        connection.encrypted_tokens = _cipher().encrypt(
+            token_file.read_bytes()
+        ).decode("ascii")
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise GarminCredentialsError(
+            "Garmin authentication tokens could not be stored."
+        ) from exc
+
+
 def create_user_garmin_service(
     db: Session,
     user_id: int,
@@ -98,11 +128,48 @@ def create_user_garmin_service(
         / f"user-{user_id}"
         / f"{account_key}.json"
     )
+    token_root = tokenstore.parent.parent
+    user_token_directory = tokenstore.parent
+    token_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if token_root.is_symlink():
+        raise GarminCredentialsError(
+            "Garmin token storage is unavailable."
+        )
+    os.chmod(token_root, 0o700)
+    user_token_directory.mkdir(mode=0o700, exist_ok=True)
+    if user_token_directory.is_symlink():
+        raise GarminCredentialsError(
+            "Garmin token storage is unavailable."
+        )
+    os.chmod(tokenstore.parent, 0o700)
+
+    if connection.encrypted_tokens:
+        try:
+            token_data = _cipher().decrypt(
+                connection.encrypted_tokens.encode("ascii")
+            )
+            json.loads(token_data)
+            tokenstore.write_bytes(token_data)
+            os.chmod(tokenstore, 0o600)
+        except (
+            InvalidToken,
+            UnicodeEncodeError,
+            ValueError,
+            OSError,
+        ) as exc:
+            raise GarminCredentialsError(
+                "Saved Garmin authentication tokens are unavailable."
+            ) from exc
 
     return GarminService(
         email=email,
         password=password,
         tokenstore=tokenstore,
+        token_save_callback=lambda: _persist_user_garmin_tokens(
+            db,
+            user_id,
+            tokenstore,
+        ),
     )
 
 

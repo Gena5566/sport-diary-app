@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Enum as SQLEnum,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -87,6 +88,7 @@ class GarminConnection(Base):
     status = Column(String(30), nullable=False, default="disconnected")
 
     encrypted_credentials = Column(Text, nullable=True)
+    encrypted_tokens = Column(Text, nullable=True)
 
     auto_sync_enabled = Column(Boolean, nullable=False, default=False)
     auto_sync_time_1 = Column(String(5), nullable=False, default="07:00")
@@ -163,6 +165,33 @@ class SyncCursor(Base):
             "connection_id",
             "data_type",
             name="uq_sync_cursor_connection_data_type",
+        ),
+    )
+
+
+class GarminSyncJob(Base):
+    __tablename__ = "garmin_sync_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    status = Column(String(30), nullable=False, default="queued")
+    stage = Column(String(30), nullable=False, default="activities")
+    activity_offset = Column(Integer, nullable=False, default=0)
+    metric_index = Column(Integer, nullable=False, default=0)
+    had_errors = Column(Boolean, nullable=False, default=False)
+    lock_until = Column(DateTime, nullable=True)
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    updated_at = Column(DateTime, nullable=False, default=utc_now)
+    finished_at = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_garmin_sync_jobs_active_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+            sqlite_where=text("status IN ('queued', 'running')"),
         ),
     )
 

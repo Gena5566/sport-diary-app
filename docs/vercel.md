@@ -55,17 +55,26 @@ users to the deployment.
 ## Runtime differences
 
 - The in-process Garmin scheduler is disabled on Vercel because Functions do
-  not run continuously. Manual sync remains available. Configured per-user
-  schedules will not run automatically until a durable scheduled worker is
-  added.
-- Garmin token files use the Function's temporary directory on Vercel. They
-  may disappear when an instance is recycled, so Garmin may need to
-  reauthenticate. Do not rely on local files for persistent state.
-- Python Functions can take longer than a short web request. If manual Garmin
-  sync regularly exceeds your plan's Function execution limit, use a persistent
-  worker host for sync jobs.
+- Garmin credentials must be saved in the signed-in user's Garmin settings in
+  the app. Vercel environment variables do not configure a user's Garmin
+  account.
+- On Vercel, manual Garmin sync is stored as a job in PostgreSQL and processed
+  as small, sequential browser-triggered requests. Keep the app tab open while
+  it runs. If interrupted, the saved job can continue when the user starts sync
+  again. The initial activity history and daily metrics are split into bounded
+  batches to stay within the Function execution limit.
+- Garmin authentication tokens are encrypted with `GARMIN_CREDENTIALS_KEY`
+  and stored on the user's `garmin_connections` row. Temporary files are only
+  used while a single Function invocation is running.
+- The in-process Garmin scheduler is disabled on Vercel because Functions do
+  not run continuously. Configured per-user automatic schedules therefore do
+  not run there.
 - Keep secrets in Vercel Environment Variables, not in GitHub or `.env.example`.
 
-For applications that need reliable automatic Garmin synchronization and
-persistent token files, deploy the worker on a persistent host alongside the
-Vercel frontend/API, or use an external durable token store and scheduled job.
+Before deploying this change, apply the new Alembic migration to Neon from a
+trusted local environment. It creates the persistent job table and encrypted
+Garmin-token column. Do not run `alembic upgrade head` from a Vercel Function.
+
+Automatic Garmin schedules still require a persistent worker host; the
+browser-triggered batch flow only runs when a user starts or resumes a manual
+sync. For the persistent-host setup, see [docs/docker.md](./docker.md).

@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import os
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -34,9 +35,12 @@ from app.services.garmin_credentials import (
 )
 from app.services.garmin_orchestrator import (
     GarminSyncAlreadyRunning,
+    create_garmin_sync_job,
     get_sync_status,
-    run_garmin_sync_with_session,
+    get_garmin_sync_job_status,
+    process_garmin_sync_job,
     run_garmin_sleep_sync_with_session,
+    submit_garmin_sync,
 )
 
 logger = logging.getLogger(__name__)
@@ -456,20 +460,37 @@ def get_latest_garmin_activity(
     }
 
 
-@router.post("/sync")
-async def manual_garmin_sync(
+@router.post("/sync", status_code=202)
+def manual_garmin_sync(
     current_user: User = Depends(get_current_user),
     _: None = Depends(verify_csrf_token),
+    db: Session = Depends(get_db),
 ):
-    """Ручной запуск полной синхронизации Garmin."""
-
-    try:
-        result = await asyncio.to_thread(
-            run_garmin_sync_with_session,
-            current_user.id,
+    """Starts a Garmin sync without waiting for the full history import."""
+    connection = (
+        db.query(GarminConnection)
+        .filter(GarminConnection.user_id == current_user.id)
+        .first()
+    )
+    if connection is None or not (
+        connection.encrypted_credentials
+        and connection.encrypted_credentials.strip()
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Сначала сохраните данные Garmin Connect в настройках профиля.",
         )
 
-        return result
+    try:
+        if os.getenv("VERCEL") == "1":
+            result = create_garmin_sync_job(
+                db,
+                int(current_user.id),
+            )
+            result["execution_mode"] = "browser_batches"
+            return result
+
+        return submit_garmin_sync(int(current_user.id))
 
     except GarminSyncAlreadyRunning as exc:
         raise HTTPException(
@@ -489,6 +510,19 @@ async def manual_garmin_sync(
         ) from exc
 
 
+@router.post("/sync/step")
+def process_garmin_sync_step(
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(verify_csrf_token),
+    db: Session = Depends(get_db),
+):
+    """Processes one bounded Garmin sync batch on Vercel."""
+    if os.getenv("VERCEL") != "1":
+        raise HTTPException(
+            status_code=409,
+            detail="Пакетная обработка используется только в Vercel.",
+        )
+    return process_garmin_sync_job(db, int(current_user.id))
 
 
 @router.post("/sync/sleep")
@@ -524,9 +558,12 @@ async def manual_garmin_sleep_sync(
 @router.get("/sync/status")
 def get_garmin_sync_status(
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """Возвращает состояние синхронизации текущего пользователя."""
 
+    if os.getenv("VERCEL") == "1":
+        return get_garmin_sync_job_status(db, int(current_user.id))
     return get_sync_status(int(current_user.id))
 
 
@@ -577,6 +614,7 @@ def save_garmin_credentials(
         db.add(connection)
 
     connection.encrypted_credentials = encrypted_credentials
+    connection.encrypted_tokens = None
     connection.status = "disconnected"
     try:
         db.commit()
@@ -730,6 +768,7 @@ def delete_garmin_credentials(
                 detail="Не удалось безопасно удалить сохранённые данные Garmin.",
             ) from None
         connection.encrypted_credentials = None
+        connection.encrypted_tokens = None
         connection.status = "disconnected"
         connection.auto_sync_enabled = False
         try:

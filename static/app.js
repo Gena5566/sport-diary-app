@@ -46,6 +46,21 @@ async function readApiResponse(response) {
     return data;
 }
 
+async function readJsonResponse(response) {
+    if (typeof response.text !== 'function') {
+        return response.json();
+    }
+
+    const body = await response.text();
+    if (!body) return {};
+
+    try {
+        return JSON.parse(body);
+    } catch {
+        return { detail: body };
+    }
+}
+
 async function handleUnauthorizedResponse() {
     if (!unauthorizedRecoveryPromise) {
         unauthorizedRecoveryPromise = Promise.resolve().then(() => {
@@ -67,6 +82,63 @@ async function handleUnauthorizedResponse() {
     }
 
     await unauthorizedRecoveryPromise;
+}
+
+async function waitForGarminSync(statusElement, executionMode) {
+    while (true) {
+        let response;
+        if (executionMode === 'browser_batches') {
+            response = await fetch(`${GARMIN_API_BASE}/sync/step`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-Token': getCsrfToken(),
+                },
+            });
+        } else {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            response = await fetch(`${GARMIN_API_BASE}/sync/status`, {
+                credentials: 'same-origin',
+            });
+        }
+        const data = await readJsonResponse(response);
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || 'Не удалось проверить состояние синхронизации Garmin.'
+            );
+        }
+
+        if (data.status === 'queued' || data.status === 'running') {
+            if (statusElement) {
+                const stageMessage = data.stage === 'activities'
+                    ? `Загрузка тренировок Garmin... (${data.activity_offset || 0})`
+                    : data.stage === 'details'
+                        ? 'Загрузка подробностей тренировок...'
+                        : data.stage === 'metrics'
+                            ? `Загрузка показателей Garmin... (${Math.min(
+                                (data.metric_index || 0) + 1,
+                                5
+                            )}/5)`
+                            : 'Синхронизация Garmin...';
+                statusElement.textContent = data.status === 'queued'
+                    ? 'Синхронизация Garmin ожидает запуска...'
+                    : stageMessage;
+            }
+            if (executionMode === 'browser_batches') {
+                await new Promise(resolve => setTimeout(resolve, 800));
+            }
+            continue;
+        }
+
+        if (data.status === 'idle') {
+            throw new Error(
+                'Состояние синхронизации потеряно. Проверьте Runtime Logs сервера.'
+            );
+        }
+
+        return data;
+    }
 }
 
 function calculateProfileAge(dateOfBirth) {
@@ -2084,7 +2156,7 @@ async function runManualGarminSync() {
             }
         );
 
-        const data = await response.json();
+        const data = await readJsonResponse(response);
 
         if (response.status === 409) {
             throw new Error(
@@ -2098,21 +2170,27 @@ async function runManualGarminSync() {
             );
         }
 
-        if (data.status === 'success') {
+        const result = await waitForGarminSync(
+            status,
+            data.execution_mode
+        );
+
+        if (result.status === 'success') {
             if (status) {
                 status.textContent = 'Garmin: синхронизация завершена';
             }
-        } else if (data.status === 'partial') {
+        } else if (result.status === 'partial') {
             if (status) {
                 status.textContent = 'Garmin: синхронизация завершена частично';
             }
         } else {
             if (status) {
-                status.textContent = 'Garmin: ошибка синхронизации';
+                status.textContent = result.error
+                    || 'Garmin: ошибка синхронизации';
             }
         }
 
-        // Перезагружаем показатели из SQLite.
+        // Перезагружаем показатели из базы данных.
         await fetchGarminMetrics({ updateStatus: false });
         await fetchWorkouts();
         await checkAuthStatus();

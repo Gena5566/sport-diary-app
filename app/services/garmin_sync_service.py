@@ -979,6 +979,7 @@ class GarminSyncService:
             "errors": [],
             "processed_count": 0,
             "pending_count": 0,
+            "unattempted_count": 0,
         }
 
         raw_by_id = {
@@ -1245,6 +1246,7 @@ class GarminSyncService:
             )
             if details is None:
                 result["pending_count"] += 1
+                result["unattempted_count"] += 1
                 continue
 
             statuses = (
@@ -1256,6 +1258,13 @@ class GarminSyncService:
             )
             if any(status not in ("success", "not_applicable") for status in statuses):
                 result["pending_count"] += 1
+                if any(
+                    getattr(details, f"{resource}_status")
+                    not in ("success", "not_applicable")
+                    and getattr(details, f"{resource}_attempted_at") is None
+                    for resource in resource_names
+                ):
+                    result["unattempted_count"] += 1
 
         result["status"] = (
             "partial"
@@ -1419,3 +1428,142 @@ class GarminSyncService:
             raise GarminSyncError(
                 f"Ошибка синхронизации тренировок: {exc}"
             ) from exc
+
+    def sync_activities_page(
+        self,
+        offset: int,
+        page_size: int = 10,
+        details_batch_size: int = 2,
+    ) -> dict:
+        """Fetch and save one bounded activity page for serverless jobs."""
+        source = self._get_or_create_data_source()
+        user = self._get_user()
+        connection = self._get_or_create_connection()
+        cursor = self._get_cursor(connection.id)
+        existing_ids = set(
+            self.db.query(Workout.external_id)
+            .filter(
+                Workout.owner_id == self.user_id,
+                Workout.source_id == source.id,
+                Workout.external_id.isnot(None),
+            )
+            .all()
+        )
+        existing_ids = {item[0] for item in existing_ids}
+
+        sync_run = SyncRun(
+            connection_id=connection.id,
+            source_id=source.id,
+            started_at=utc_now(),
+            status="running",
+            imported_count=0,
+            updated_count=0,
+        )
+        self.db.add(sync_run)
+        self.db.commit()
+        self.db.refresh(sync_run)
+
+        try:
+            login_result = self.garmin.login()
+            if not login_result or self.garmin.api is None:
+                raise GarminSyncError(
+                    "Не удалось авторизоваться в Garmin Connect."
+                )
+
+            raw_activities = self.garmin.api.get_activities(
+                start=offset,
+                limit=page_size,
+            )
+            if not isinstance(raw_activities, list):
+                raise GarminSyncError(
+                    "Garmin Connect вернул некорректный список активностей."
+                )
+
+            page_ids = {
+                str(item.get("activityId"))
+                for item in raw_activities
+                if isinstance(item, dict) and item.get("activityId") is not None
+            }
+            all_known = bool(page_ids) and page_ids.issubset(existing_ids)
+            imported, updated, skipped = self._save_activities(
+                raw_activities=raw_activities,
+                source_id=source.id,
+                user_timezone=user.timezone or "Europe/Kyiv",
+            )
+            self.db.commit()
+
+            details = self._sync_activity_details_batch(
+                source_id=source.id,
+                raw_activities=raw_activities,
+                batch_size=details_batch_size,
+            )
+            complete = (
+                not raw_activities
+                or len(raw_activities) < page_size
+                or (cursor is not None and all_known)
+            )
+            finished_at = utc_now()
+
+            if complete:
+                if cursor is None:
+                    cursor = SyncCursor(
+                        connection_id=connection.id,
+                        data_type=self.CURSOR_TYPE,
+                    )
+                    self.db.add(cursor)
+                cursor.cursor_value = finished_at.isoformat()
+                cursor.last_successful_sync_at = finished_at
+                cursor.updated_at = finished_at
+
+            connection.last_sync_at = finished_at
+            connection.status = "connected"
+            connection.updated_at = finished_at
+            sync_run.finished_at = finished_at
+            sync_run.status = details["status"]
+            sync_run.imported_count = imported
+            sync_run.updated_count = updated
+            self.db.commit()
+
+            return {
+                "status": details["status"],
+                "complete": complete,
+                "next_offset": offset + len(raw_activities),
+                "fetched_count": len(raw_activities),
+                "imported_count": imported,
+                "updated_count": updated,
+                "skipped_count": skipped,
+                "details_processed_count": details["processed_count"],
+                "details_pending_count": details["pending_count"],
+                "sync_run_id": sync_run.id,
+            }
+        except Exception as exc:
+            self.db.rollback()
+            failed_run = (
+                self.db.query(SyncRun)
+                .filter(SyncRun.id == sync_run.id)
+                .first()
+            )
+            if failed_run:
+                failed_run.finished_at = utc_now()
+                failed_run.status = "failed"
+                failed_run.error_message = str(exc)[:4000]
+                self.db.commit()
+            if isinstance(exc, GarminSyncError):
+                raise
+            raise GarminSyncError(
+                f"Ошибка синхронизации страницы активностей: {exc}"
+            ) from exc
+
+    def sync_activity_details_batch(self, batch_size: int = 2) -> dict:
+        """Process a bounded batch of activity detail resources."""
+        source = self._get_or_create_data_source()
+        login_result = self.garmin.login()
+        if not login_result or self.garmin.api is None:
+            raise GarminSyncError(
+                "Не удалось авторизоваться в Garmin Connect."
+            )
+        return self._sync_activity_details_batch(
+            source_id=source.id,
+            raw_activities=[],
+            batch_size=batch_size,
+        )

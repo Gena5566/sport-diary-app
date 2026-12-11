@@ -3,7 +3,7 @@
 import os
 import logging
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,7 @@ class GarminService:
         email: str | None = None,
         password: str | None = None,
         tokenstore: str | Path | None = None,
+        token_save_callback: Callable[[], None] | None = None,
     ):
         self.email = email
         self.password = password
@@ -31,6 +32,7 @@ class GarminService:
             if tokenstore is not None
             else None
         )
+        self.token_save_callback = token_save_callback
 
     # =============================================================
     # Авторизация
@@ -76,6 +78,8 @@ class GarminService:
             # Если файл уже существует, ограничиваем доступ.
             if token_file.exists():
                 os.chmod(token_file, 0o600)
+                if self.token_save_callback is not None:
+                    self.token_save_callback()
 
             self.api = Garmin(
                 self.email,

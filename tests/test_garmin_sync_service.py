@@ -1537,6 +1537,51 @@ def test_initial_sync_fetches_all_activity_pages(db_session):
     }
 
 
+def test_activity_sync_page_imports_only_one_bounded_page(db_session):
+    activities = [
+        _sample_activity(activity_id="52001", name="Activity One"),
+        _sample_activity(activity_id="52002", name="Activity Two"),
+    ]
+    fake_garmin = FakeGarminService(activities=activities)
+    service = GarminSyncService(
+        db=db_session,
+        garmin_service=fake_garmin,
+        user_id=1,
+    )
+
+    first = service.sync_activities_page(
+        offset=0,
+        page_size=1,
+        details_batch_size=1,
+    )
+    second = service.sync_activities_page(
+        offset=first["next_offset"],
+        page_size=1,
+        details_batch_size=1,
+    )
+    final = service.sync_activities_page(
+        offset=second["next_offset"],
+        page_size=1,
+        details_batch_size=1,
+    )
+
+    assert first["complete"] is False
+    assert first["fetched_count"] == 1
+    assert second["complete"] is False
+    assert second["fetched_count"] == 1
+    assert final["complete"] is True
+    assert final["fetched_count"] == 0
+    assert fake_garmin.fake_api.get_activities_calls == [
+        (0, 1),
+        (1, 1),
+        (2, 1),
+    ]
+    assert db_session.query(Workout).filter_by(owner_id=1).count() == 2
+    assert db_session.query(SyncCursor).filter_by(
+        data_type="activities",
+    ).count() == 1
+
+
 def test_incremental_sync_fetches_all_activities_since_last_sync(
     db_session,
 ):

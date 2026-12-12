@@ -78,8 +78,6 @@ class GarminService:
             # Если файл уже существует, ограничиваем доступ.
             if token_file.exists():
                 os.chmod(token_file, 0o600)
-                if self.token_save_callback is not None:
-                    self.token_save_callback()
 
             self.api = Garmin(
                 self.email,
@@ -98,6 +96,8 @@ class GarminService:
             # Дополнительная защита файла с токенами.
             if token_file.exists():
                 os.chmod(token_file, 0o600)
+                if self.token_save_callback is not None:
+                    self.token_save_callback()
 
             self.last_error = None
             return True

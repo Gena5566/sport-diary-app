@@ -1969,3 +1969,98 @@ body {
         font-size: 0.82rem;
     }
 }
+
+@media (max-width: 480px) {
+    body {
+        padding: 12px;
+    }
+
+    .app-container {
+        min-width: 0;
+    }
+
+    .header-top-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .user-greeting,
+    .auth-bar,
+    .auth-user-section {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .user-greeting h1 {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 6px 8px;
+        font-size: 1.3rem;
+    }
+
+    .auth-user-section {
+        align-items: center;
+        flex-wrap: nowrap;
+    }
+
+    .user-pill {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .btn-logout {
+        flex: 0 0 auto;
+    }
+
+    .calendar-header {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .calendar-header h2 {
+        margin-bottom: 4px;
+    }
+
+    .calendar-controls {
+        min-width: 0;
+        justify-content: space-between;
+        gap: 6px;
+    }
+
+    .view-switchers {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .switch-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding-inline: 5px;
+    }
+
+    .calendar-grid {
+        min-width: 0;
+        gap: 3px;
+        padding: 8px;
+    }
+
+    .calendar-grid.mode-week,
+    .calendar-grid.mode-month {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .calendar-grid.mode-year {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .weekday-header,
+    .day-cell {
+        min-width: 0;
+    }
+}

@@ -1790,7 +1790,7 @@ test('реальная страница обновляет кэшированн�
     );
     assert.match(
         INDEX_SOURCE,
-        /<link rel="stylesheet" href="styles\.css\?v=\d{8}-wellbeing-toggle">/
+        /<link rel="stylesheet" href="styles\.css\?v=\d{8}-mobile-layout">/
     );
     assert.doesNotMatch(
         APP_SOURCE,

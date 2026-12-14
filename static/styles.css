@@ -929,7 +929,9 @@ body {
     gap: 16px;
     width: 100%;
     max-width: 1180px;
-    min-height: calc(100vh - 32px);
+    height: calc(100vh - 32px);
+    height: calc(100dvh - 32px);
+    min-height: 0;
 }
 
 .chat-header {
@@ -1048,7 +1050,6 @@ body {
 }
 
 .chat-panel {
-    position: relative;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -1066,9 +1067,14 @@ body {
     color: #f87171;
 }
 
-.chat-messages {
+.chat-message-area {
+    position: relative;
     flex: 1;
     min-height: 180px;
+}
+
+.chat-messages {
+    height: 100%;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -1079,8 +1085,8 @@ body {
 
 .chat-scroll-controls {
     position: absolute;
-    right: 26px;
-    bottom: 112px;
+    right: 8px;
+    bottom: 12px;
     z-index: 2;
     display: grid;
     gap: 8px;
@@ -1110,6 +1116,7 @@ body {
 }
 
 .chat-message {
+    flex-shrink: 0;
     width: fit-content;
     max-width: min(84%, 760px);
     padding: 11px 14px;
@@ -1205,7 +1212,8 @@ body {
     }
 
     .chat-app {
-        min-height: calc(100vh - 16px);
+        height: calc(100vh - 16px);
+        height: calc(100dvh - 16px);
     }
 
     .chat-header {
@@ -1252,11 +1260,6 @@ body {
 
     .chat-panel {
         padding: 10px;
-    }
-
-    .chat-scroll-controls {
-        right: 16px;
-        bottom: 108px;
     }
 
     .chat-message {

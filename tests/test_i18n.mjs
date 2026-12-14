@@ -102,6 +102,47 @@ test('interface language can switch and translates newly rendered text', async (
     dom.window.close();
 });
 
+test('Garmin and wellbeing statuses translate when the interface language changes', async () => {
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+        runScripts: 'outside-only',
+        url: 'https://sport-diary.example/',
+    });
+    const { window } = dom;
+    window.eval(I18N_SOURCE);
+    await new Promise(resolve => {
+        window.document.addEventListener('DOMContentLoaded', resolve, { once: true });
+    });
+    const messages = [
+        'Последние дневные показатели Garmin загружены из локальной базы.',
+        'Синхронизация: 12/14/2026, 11:24',
+        'На эту дату показателей нет. Источник новых значений: ручной ввод.',
+        'Источник сохранённых показателей: ручной ввод, Garmin Connect',
+    ].map(text => {
+        const element = window.document.createElement('p');
+        element.textContent = text;
+        window.document.body.appendChild(element);
+        return element;
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 0));
+    assert.deepEqual(messages.map(element => element.textContent), [
+        'The latest daily Garmin metrics were loaded from the local database.',
+        'Synced: 12/14/2026, 11:24',
+        'There are no metrics for this date. New values will be entered manually.',
+        'Source of saved metrics: manual entry, Garmin Connect',
+    ]);
+
+    window.AppI18n.setLanguage('uk');
+    assert.deepEqual(messages.map(element => element.textContent), [
+        'Останні добові показники Garmin завантажено з локальної бази.',
+        'Синхронізація: 12/14/2026, 11:24',
+        'На цю дату показників немає. Джерело нових значень: ручне введення.',
+        'Джерело збережених показників: ручне введення, Garmin Connect',
+    ]);
+    window.AppI18n.setLanguage('ru');
+    assert.equal(messages[1].textContent, 'Синхронизация: 12/14/2026, 11:24');
+    dom.window.close();
+});
+
 test('main page exposes translated registration and profile language selectors', () => {
     const dom = new JSDOM(INDEX_SOURCE, {
         runScripts: 'outside-only',

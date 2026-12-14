@@ -63,6 +63,14 @@
             'Дистанция, км': 'Distance, km',
             'Активное время, минут': 'Active time, minutes',
             'Источник заполненных значений: ручной ввод': 'Source for entered values: manual',
+            'На эту дату показателей нет. Источник новых значений: ручной ввод.':
+                'There are no metrics for this date. New values will be entered manually.',
+            'Последние дневные показатели Garmin загружены из локальной базы.':
+                'The latest daily Garmin metrics were loaded from the local database.',
+            'Дневные показатели Garmin пока недоступны. Показаны последние сохранённые данные.':
+                'Daily Garmin metrics are not yet available. Showing the latest saved data.',
+            'В базе данных пока нет сохранённых показателей Garmin.':
+                'There are no saved Garmin metrics in the database yet.',
             'Сохранить показатели': 'Save metrics',
             'Персональная аналитика нагрузки': 'Personal training-load insights',
             'Загрузка данных анализа...': 'Loading analysis...',
@@ -604,6 +612,14 @@
             'Дистанция, км': 'Відстань, км',
             'Активное время, минут': 'Час активності, хвилин',
             'Источник заполненных значений: ручной ввод': 'Джерело заповнених значень: вручну',
+            'На эту дату показателей нет. Источник новых значений: ручной ввод.':
+                'На цю дату показників немає. Джерело нових значень: ручне введення.',
+            'Последние дневные показатели Garmin загружены из локальной базы.':
+                'Останні добові показники Garmin завантажено з локальної бази.',
+            'Дневные показатели Garmin пока недоступны. Показаны последние сохранённые данные.':
+                'Добові показники Garmin поки недоступні. Показано останні збережені дані.',
+            'В базе данных пока нет сохранённых показателей Garmin.':
+                'У базі даних ще немає збережених показників Garmin.',
             'Сохранить показатели': 'Зберегти показники',
             'Персональная аналитика нагрузки': 'Персональна аналітика навантаження',
             'Загрузка данных анализа...': 'Завантаження даних аналізу...',
@@ -1140,6 +1156,21 @@
         if (match) return `${activeLanguage === 'en' ? 'Year' : 'Рік'}: ${match[1]}`;
         match = normalized.match(/^Активность: (.+)$/);
         if (match) return `${activeLanguage === 'en' ? 'Activity' : 'Активність'}: ${match[1]}`;
+        match = normalized.match(/^(Синхронизация|Сохранено): (.+)$/);
+        if (match) {
+            const labels = activeLanguage === 'en'
+                ? { 'Синхронизация': 'Synced', 'Сохранено': 'Saved' }
+                : { 'Синхронизация': 'Синхронізація', 'Сохранено': 'Збережено' };
+            return `${labels[match[1]]}: ${match[2]}`;
+        }
+        match = normalized.match(/^Источник сохранённых показателей: (.+)$/);
+        if (match) {
+            const label = activeLanguage === 'en'
+                ? 'Source of saved metrics'
+                : 'Джерело збережених показників';
+            const manual = activeLanguage === 'en' ? 'manual entry' : 'ручне введення';
+            return `${label}: ${match[1].replace('ручной ввод', manual)}`;
+        }
         match = normalized.match(/^Загрузка показателей Garmin\.\.\. \((\d\/5)\)$/);
         if (match) {
             return `${activeLanguage === 'en' ? 'Loading Garmin metrics' : 'Завантаження показників Garmin'}... (${match[1]})`;

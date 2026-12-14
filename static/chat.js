@@ -149,6 +149,7 @@ async function refreshConversations() {
 async function loadConversation(conversationId) {
     activeConversationId = conversationId;
     messageList.replaceChildren();
+    updateChatScrollControls();
     loadOlderButton.hidden = true;
     setStatus('Загружаю историю…');
 
@@ -221,6 +222,7 @@ async function deleteConversation(conversation) {
         if (activeConversationId === conversation.id) {
             activeConversationId = null;
             messageList.replaceChildren();
+            updateChatScrollControls();
         }
         const remaining = await refreshConversations();
         if (activeConversationId == null && remaining.length) {
@@ -286,7 +288,10 @@ chatForm.addEventListener('submit', async (event) => {
         }
     } catch (error) {
         if (activeConversationId === conversationId) {
-            if ([404, 422, 507].includes(error.status)) optimisticItem.remove();
+            if ([404, 422, 507].includes(error.status)) {
+                optimisticItem.remove();
+                updateChatScrollControls();
+            }
             setStatus(error.message, true);
         }
     } finally {
@@ -309,6 +314,9 @@ scrollToBottomButton.addEventListener(
 );
 messageList.addEventListener('scroll', updateChatScrollControls);
 window.addEventListener('resize', updateChatScrollControls);
+if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(updateChatScrollControls).observe(messageList);
+}
 
 async function initializeChat() {
     try {

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f172a">
     <title>AI Coach — Sport Diary</title>
-    <link rel="stylesheet" href="/styles.css?v=20261216-chat-scroll">
+    <link rel="stylesheet" href="/styles.css?v=20261218-chat-scroll">
 </head>
 <body class="chat-page">
     <main class="chat-app">
@@ -33,20 +33,22 @@
                 <button id="loadOlderButton" class="chat-load-older" type="button" hidden>
                     Загрузить предыдущие сообщения
                 </button>
-                <div id="messageList" class="chat-messages" aria-live="polite"></div>
-                <div id="chatScrollControls" class="chat-scroll-controls" hidden>
-                    <button
-                        id="scrollToTopButton"
-                        type="button"
-                        aria-label="Перейти к началу диалога"
-                        title="Перейти к началу диалога"
-                    >↑</button>
-                    <button
-                        id="scrollToBottomButton"
-                        type="button"
-                        aria-label="Перейти к последнему сообщению"
-                        title="Перейти к последнему сообщению"
-                    >↓</button>
+                <div class="chat-message-area">
+                    <div id="messageList" class="chat-messages" aria-live="polite"></div>
+                    <div id="chatScrollControls" class="chat-scroll-controls" hidden>
+                        <button
+                            id="scrollToTopButton"
+                            type="button"
+                            aria-label="Перейти к началу диалога"
+                            title="Перейти к началу диалога"
+                        >↑</button>
+                        <button
+                            id="scrollToBottomButton"
+                            type="button"
+                            aria-label="Перейти к последнему сообщению"
+                            title="Перейти к последнему сообщению"
+                        >↓</button>
+                    </div>
                 </div>
                 <form id="chatForm" class="chat-composer">
                     <label class="sr-only" for="chatInput">Сообщение AI-тренеру</label>
@@ -67,7 +69,7 @@
             </section>
         </div>
     </main>
-    <script src="/i18n.js?v=20261217-i18n" defer></script>
-    <script src="/chat.js?v=20261216-chat-scroll" defer></script>
+    <script src="/i18n.js?v=20261218-i18n" defer></script>
+    <script src="/chat.js?v=20261218-chat-scroll" defer></script>
 </body>
 </html>

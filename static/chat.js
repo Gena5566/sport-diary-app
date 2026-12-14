@@ -8,10 +8,32 @@ const chatInput = document.getElementById('chatInput');
 const sendButton = document.getElementById('sendButton');
 const newConversationButton = document.getElementById('newConversationButton');
 const loadOlderButton = document.getElementById('loadOlderButton');
+const chatScrollControls = document.getElementById('chatScrollControls');
+const scrollToTopButton = document.getElementById('scrollToTopButton');
+const scrollToBottomButton = document.getElementById('scrollToBottomButton');
 
 let activeConversationId = null;
 let hasOlderMessages = false;
 let isSending = false;
+
+function updateChatScrollControls() {
+    const isScrollable = messageList.scrollHeight > messageList.clientHeight + 1;
+    chatScrollControls.hidden = !isScrollable;
+    scrollToTopButton.hidden = !isScrollable || messageList.scrollTop <= 1;
+    scrollToBottomButton.hidden = !isScrollable
+        || messageList.scrollTop + messageList.clientHeight
+            >= messageList.scrollHeight - 1;
+}
+
+function jumpToMessageListEdge(edge) {
+    const previousScrollBehavior = messageList.style.scrollBehavior;
+    messageList.style.scrollBehavior = 'auto';
+    messageList.scrollTop = edge === 'top'
+        ? 0
+        : Math.max(0, messageList.scrollHeight - messageList.clientHeight);
+    messageList.style.scrollBehavior = previousScrollBehavior;
+    updateChatScrollControls();
+}
 
 function csrfToken() {
     const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
@@ -90,6 +112,7 @@ function renderMessage(message, prepend = false) {
     } else {
         messageList.append(item);
     }
+    updateChatScrollControls();
     return item;
 }
 
@@ -140,6 +163,7 @@ async function loadConversation(conversationId) {
         await refreshConversations();
         chatInput.focus();
         messageList.scrollTop = messageList.scrollHeight;
+        updateChatScrollControls();
     } catch (error) {
         setStatus(error.message, true);
     }
@@ -164,6 +188,7 @@ async function loadOlderMessages() {
         hasOlderMessages = page.has_more;
         loadOlderButton.hidden = !hasOlderMessages;
         messageList.scrollTop = messageList.scrollHeight - previousHeight;
+        updateChatScrollControls();
         setStatus('');
     } catch (error) {
         setStatus(error.message, true);
@@ -238,6 +263,7 @@ chatForm.addEventListener('submit', async (event) => {
     const optimisticItem = renderMessage(optimisticMessage);
     const conversationId = activeConversationId;
     messageList.scrollTop = messageList.scrollHeight;
+    updateChatScrollControls();
     chatInput.value = '';
     setStatus('AI Coach готовит ответ…');
 
@@ -256,6 +282,7 @@ chatForm.addEventListener('submit', async (event) => {
         if (activeConversationId === conversationId) {
             setStatus('');
             messageList.scrollTop = messageList.scrollHeight;
+            updateChatScrollControls();
         }
     } catch (error) {
         if (activeConversationId === conversationId) {
@@ -272,6 +299,16 @@ chatForm.addEventListener('submit', async (event) => {
 
 newConversationButton.addEventListener('click', createConversation);
 loadOlderButton.addEventListener('click', loadOlderMessages);
+scrollToTopButton.addEventListener(
+    'click',
+    () => jumpToMessageListEdge('top'),
+);
+scrollToBottomButton.addEventListener(
+    'click',
+    () => jumpToMessageListEdge('bottom'),
+);
+messageList.addEventListener('scroll', updateChatScrollControls);
+window.addEventListener('resize', updateChatScrollControls);
 
 async function initializeChat() {
     try {

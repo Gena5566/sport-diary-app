@@ -53,6 +53,7 @@ test('interface language can switch and translates newly rendered text', async (
     assert.equal(dynamicText.textContent, 'Add workout');
     const dynamicMessages = [
         'Войдите, чтобы получить рекомендации AI-коуча.',
+        'Не удалось загрузить рекомендации AI-коуча.',
         'Требуется авторизация',
         'Пока нет корректных датированных измерений веса.',
     ].map(text => {
@@ -66,11 +67,17 @@ test('interface language can switch and translates newly rendered text', async (
         dynamicMessages.map(element => element.textContent),
         [
             'Log in to get AI Coach recommendations.',
+            'Could not load AI Coach recommendations.',
             'Authentication required',
             'There are no valid dated weight measurements yet.',
         ]
     );
-    assert.equal(window.localStorage.getItem('sport-diary-language'), 'en');
+    window.AppI18n.setLanguage('uk');
+    assert.equal(
+        dynamicMessages[1].textContent,
+        'Не вдалося завантажити рекомендації AI-коуча.'
+    );
+    assert.equal(window.localStorage.getItem('sport-diary-language'), 'uk');
     dom.window.close();
 });
 

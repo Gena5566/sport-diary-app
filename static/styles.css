@@ -1048,6 +1048,7 @@ body {
 }
 
 .chat-panel {
+    position: relative;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -1074,6 +1075,38 @@ body {
     gap: 12px;
     padding: 10px 0 16px;
     scroll-behavior: smooth;
+}
+
+.chat-scroll-controls {
+    position: absolute;
+    right: 26px;
+    bottom: 112px;
+    z-index: 2;
+    display: grid;
+    gap: 8px;
+}
+
+.chat-scroll-controls[hidden],
+.chat-scroll-controls button[hidden] {
+    display: none;
+}
+
+.chat-scroll-controls button {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    font-size: 1.35rem;
+    line-height: 1;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+}
+
+.chat-scroll-controls button:hover {
+    border-color: var(--accent-ai);
+    background: rgba(99, 102, 241, 0.2);
 }
 
 .chat-message {
@@ -1219,6 +1252,11 @@ body {
 
     .chat-panel {
         padding: 10px;
+    }
+
+    .chat-scroll-controls {
+        right: 16px;
+        bottom: 108px;
     }
 
     .chat-message {

@@ -1,42 +1,43 @@
 # Sport Diary
 
-Sport Diary — веб-приложение для ведения тренировочного дневника и отслеживания
-спортивных показателей. Оно объединяет ручные тренировки, данные Garmin Connect
-и персональные рекомендации AI Coach в одном интерфейсе.
+Sport Diary is a web application for keeping a workout diary and tracking
+athletic performance. It brings manual workouts, Garmin Connect data, and
+personalized AI Coach insights together in one place.
 
-![Главная страница Sport Diary с дневником активности и быстрыми действиями](./static/images/sport-diary-preview.png)
+![Sport Diary home page showing the activity diary and quick actions](./static/images/sport-diary-preview.png)
 
-## Возможности
+## Features
 
-- Регистрация и вход пользователей; данные тренировок и подключений изолированы
-  по аккаунтам.
-- Календарь активности и дневник тренировок с просмотром и редактированием
-  записей, включая упражнения и подходы.
-- Подключение Garmin Connect, импорт тренировок, показателей здоровья и сна,
-  а также ручная синхронизация.
-- Настройки автоматической синхронизации Garmin на постоянно работающем сервере.
-- Профиль спортсмена, наблюдения и анализ тренировок с помощью AI Coach.
-- Чат AI Coach с сохранением бесед и контекста спортсмена.
-- Адаптивный веб-интерфейс для настольных и мобильных экранов.
-- Интерфейс на английском (по умолчанию), русском и украинском языках; выбор
-  сохраняется в аккаунте и доступен при регистрации и в настройках профиля.
+- User registration and sign-in, with workouts and connected services kept
+  separate for each account.
+- An activity calendar and workout diary for viewing and editing workouts,
+  including exercises and sets.
+- Garmin Connect integration to import workouts, health and sleep metrics, and
+  run manual synchronization.
+- Automatic Garmin synchronization settings for deployments on continuously
+  running servers.
+- An athlete profile, observations, and workout analysis with AI Coach.
+- AI Coach chat with saved conversations and athlete context.
+- A responsive interface for desktop and mobile screens.
+- English (default), Russian, and Ukrainian interface languages. The selected
+  language is saved to the account and can be set during registration or in
+  profile settings.
 
-Для AI Coach пользователь указывает собственный Gemini API key. Учетные данные
-Garmin Connect также настраиваются отдельно в аккаунте пользователя. Секреты
-шифруются перед сохранением; ключи шифрования должны храниться отдельно от базы
-данных.
+Users provide their own Gemini API key for AI Coach. Garmin Connect credentials
+are also configured individually for each account. Secrets are encrypted before
+being stored; encryption keys must be kept separate from the database.
 
-## Технологии
+## Technology
 
-- Python, FastAPI, SQLAlchemy и Alembic
-- SQLite для локальной разработки и Docker; PostgreSQL для Vercel
-- HTML, CSS и JavaScript
-- Garmin Connect API через `garminconnect`
-- Gemini API через пакет `google-genai`
+- Python, FastAPI, SQLAlchemy, and Alembic
+- SQLite for local development and Docker; PostgreSQL for Vercel
+- HTML, CSS, and JavaScript
+- Garmin Connect API via `garminconnect`
+- Gemini API via `google-genai`
 
-## Локальный запуск
+## Local development
 
-Требуются Python 3.11 или новее и Git.
+Python 3.11 or newer and Git are required.
 
 ```sh
 git clone https://github.com/Gena5566/sport-diary-app.git
@@ -48,37 +49,36 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Откройте `.env` и задайте `SECRET_KEY`, `GEMINI_CREDENTIALS_KEY` и
-`GARMIN_CREDENTIALS_KEY`. Сгенерировать значения можно командами:
+Open `.env` and set `SECRET_KEY`, `GEMINI_CREDENTIALS_KEY`, and
+`GARMIN_CREDENTIALS_KEY`. Generate values with:
 
 ```sh
 openssl rand -hex 32
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Для `GEMINI_CREDENTIALS_KEY` и `GARMIN_CREDENTIALS_KEY` используйте разные
-Fernet-ключи. Не публикуйте `.env` и не меняйте ключи шифрования после
-сохранения пользовательских учетных данных без предварительной миграции этих
-данных.
+Use separate Fernet keys for `GEMINI_CREDENTIALS_KEY` and
+`GARMIN_CREDENTIALS_KEY`. Do not publish `.env` or change encryption keys after
+user credentials have been saved unless you first migrate the encrypted data.
 
-Примените миграции и запустите приложение:
+Apply database migrations and start the application:
 
 ```sh
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Откройте <http://127.0.0.1:8000>. Локально приложение использует SQLite
-(`./sql_app.db`), если не задан `DATABASE_URL`. API доступно по префиксу
-`/api/v1`; интерактивная документация — <http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000>. Locally, the application uses SQLite
+(`./sql_app.db`) unless `DATABASE_URL` is set. The API is available under
+`/api/v1`; interactive API documentation is at
+<http://127.0.0.1:8000/docs>.
 
-## Запуск через Docker Compose
+## Docker Compose
 
-Docker и Docker Compose требуются для контейнерного запуска. Инструкции по
-первому запуску, постоянному хранению данных и резервному копированию описаны
-в [руководстве Docker](./docs/docker.md).
+Docker and Docker Compose are required. For first-time setup, persistent
+storage, and backup guidance, see the [Docker guide](./docs/docker.md).
 
-Краткий запуск:
+Quick start:
 
 ```sh
 cp .env.example .env
@@ -86,52 +86,50 @@ docker volume create sport_diary_data
 docker compose up --build -d
 ```
 
-После запуска откройте <http://127.0.0.1:8000>. База данных и файлы токенов
-Garmin хранятся в постоянном Docker volume.
+Then open <http://127.0.0.1:8000>. The database and Garmin token files are
+stored in a persistent Docker volume.
 
-## Тесты
+## Tests
 
-Python-тесты запускаются через `pytest`:
+Run the Python tests with `pytest`:
 
 ```sh
 pytest
 ```
 
-Для тестов JavaScript установите Node.js и зависимости из `package-lock.json`,
-затем запустите:
+For JavaScript tests, install Node.js and the dependencies in
+`package-lock.json`, then run:
 
 ```sh
 npm ci
 node --test tests/test_i18n.mjs tests/test_static_app.mjs tests/test_activity_ui.mjs
 ```
 
-## Развертывание
+## Deployment
 
-Подробные шаги для Vercel, требования к PostgreSQL, переменным окружения и
-миграциям находятся в [руководстве по Vercel](./docs/vercel.md).
+For Vercel deployment instructions, PostgreSQL requirements, environment
+variables, and migrations, see the [Vercel guide](./docs/vercel.md).
 
-Важно учитывать особенности платформы:
+Keep these platform details in mind:
 
-- Для Vercel необходима постоянная PostgreSQL-база; локальная SQLite-база
-  автоматически туда не переносится.
-- Перед первым использованием развернутого приложения примените миграции к
-  целевой базе данных.
-- На Vercel ручная синхронизация Garmin выполняется последовательными
-  браузерными запросами. Во время синхронизации оставьте вкладку приложения
-  открытой.
-- Автоматическая синхронизация Garmin требует постоянно работающего сервера;
-  планировщик не запускается в Vercel Functions.
+- Vercel requires a persistent PostgreSQL database. The local SQLite database
+  is not imported automatically.
+- Apply migrations to the target database before using a new deployment.
+- On Vercel, manual Garmin synchronization runs through sequential
+  browser-triggered requests. Keep the application tab open while it runs.
+- Automatic Garmin synchronization requires a continuously running server;
+  the scheduler does not run in Vercel Functions.
 
-## Документация
+## Documentation
 
-- [Развертывание на Vercel](./docs/vercel.md)
-- [Docker и постоянное хранение данных](./docs/docker.md)
-- [Многопользовательская работа с Garmin](./docs/garmin-multi-user.md)
-- [Чат AI Coach](./docs/ai-coach-chat.md)
-- [API показателей Garmin](./docs/garmin_metrics_api.md)
+- [Vercel deployment](./docs/vercel.md)
+- [Docker and persistent storage](./docs/docker.md)
+- [Multi-user Garmin integration](./docs/garmin-multi-user.md)
+- [AI Coach chat](./docs/ai-coach-chat.md)
+- [Garmin metrics API](./docs/garmin_metrics_api.md)
 
-## Безопасность
+## Security
 
-Не добавляйте в Git `.env`, пароли Garmin, Gemini API keys, базу данных или
-ключи шифрования. При обнаружении случайно опубликованного секрета отзовите
-или замените его у соответствующего провайдера.
+Do not commit `.env`, Garmin passwords, Gemini API keys, database files, or
+encryption keys to Git. If a secret is accidentally published, revoke or
+replace it with the relevant provider.

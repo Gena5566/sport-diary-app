@@ -51,6 +51,25 @@ test('interface language can switch and translates newly rendered text', async (
 
     window.AppI18n.setLanguage('en');
     assert.equal(dynamicText.textContent, 'Add workout');
+    const dynamicMessages = [
+        'Войдите, чтобы получить рекомендации AI-коуча.',
+        'Требуется авторизация',
+        'Пока нет корректных датированных измерений веса.',
+    ].map(text => {
+        const element = window.document.createElement('span');
+        element.textContent = text;
+        window.document.body.appendChild(element);
+        return element;
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 0));
+    assert.deepEqual(
+        dynamicMessages.map(element => element.textContent),
+        [
+            'Log in to get AI Coach recommendations.',
+            'Authentication required',
+            'There are no valid dated weight measurements yet.',
+        ]
+    );
     assert.equal(window.localStorage.getItem('sport-diary-language'), 'en');
     dom.window.close();
 });

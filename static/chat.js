@@ -77,7 +77,11 @@ function renderMessage(message, prepend = false) {
         ? ''
         : date.toLocaleString(
             window.AppI18n?.locale() || 'ru-RU',
-            { dateStyle: 'short', timeStyle: 'short' }
+            {
+                dateStyle: 'short',
+                timeStyle: 'short',
+                timeZone: window.AppTimeZone || 'Europe/Kyiv',
+            }
         );
 
     item.append(author, content, timestamp);
@@ -276,6 +280,7 @@ async function initializeChat() {
             setStatus('Войдите в аккаунт, чтобы открыть AI Coach.', true);
             return;
         }
+        window.AppTimeZone = user.timezone || 'Europe/Kyiv';
         const conversations = await refreshConversations();
         if (conversations.length) {
             await loadConversation(conversations[0].id);

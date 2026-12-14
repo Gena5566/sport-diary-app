@@ -211,6 +211,35 @@ def test_user_can_update_language_with_csrf(auth_client):
     assert rejected.status_code == 422
 
 
+def test_user_can_update_timezone_with_csrf(auth_client):
+    login_response = auth_client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "auth-test@example.com",
+            "password": "Correct-Test-Password-123!",
+        },
+    )
+    assert login_response.status_code == 200
+    csrf_token = auth_client.cookies.get("csrf_token")
+
+    response = auth_client.put(
+        "/api/v1/auth/timezone",
+        json={"timezone": "America/Los_Angeles"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["timezone"] == "America/Los_Angeles"
+    assert auth_client.get("/api/v1/auth/me").json()["timezone"] == "America/Los_Angeles"
+
+    rejected = auth_client.put(
+        "/api/v1/auth/timezone",
+        json={"timezone": "Not/A-Timezone"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert rejected.status_code == 422
+
+
 def test_me_reports_consecutive_completed_training_days(auth_client):
     db = auth_client.app.state.test_db
     user_timezone = ZoneInfo("Europe/Kyiv")

@@ -4,6 +4,79 @@ const API_BASE = '/api/v1/ai-coach';
 const GARMIN_API_BASE = '/api/v1/garmin';
 const WORKOUTS_API_BASE = '/api/v1/workouts';
 const WELLBEING_API_BASE = '/api/v1/wellbeing';
+const DEFAULT_TIMEZONE = 'Europe/Kyiv';
+
+function getAccountTimezone() {
+    return currentUser?.timezone || DEFAULT_TIMEZONE;
+}
+
+function datePartsInTimezone(date, timeZone = getAccountTimezone()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    }).formatToParts(date);
+    return Object.fromEntries(parts.map(part => [part.type, part.value]));
+}
+
+function dateInTimezone(date = new Date(), timeZone = getAccountTimezone()) {
+    const parts = datePartsInTimezone(date, timeZone);
+    return new Date(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day)
+    );
+}
+
+function localDateTimeToIso(value, timeZone = getAccountTimezone()) {
+    if (!value) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+    if (!match) throw new Error('Проверьте формат даты и времени.');
+
+    const [, year, month, day, hour, minute] = match.map(Number);
+    const desiredUtc = Date.UTC(year, month - 1, day, hour, minute);
+    let utcTimestamp = desiredUtc;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const parts = datePartsInTimezone(new Date(utcTimestamp), timeZone);
+        const representedUtc = Date.UTC(
+            Number(parts.year),
+            Number(parts.month) - 1,
+            Number(parts.day),
+            Number(parts.hour),
+            Number(parts.minute)
+        );
+        utcTimestamp = desiredUtc - (representedUtc - utcTimestamp);
+    }
+
+    const resolved = datePartsInTimezone(new Date(utcTimestamp), timeZone);
+    if (
+        Number(resolved.year) !== year
+        || Number(resolved.month) !== month
+        || Number(resolved.day) !== day
+        || Number(resolved.hour) !== hour
+        || Number(resolved.minute) !== minute
+    ) {
+        throw new Error('Выбранное местное время не существует в этом часовом поясе.');
+    }
+
+    return new Date(utcTimestamp).toISOString();
+}
+
+function dateKeyInTimezone(value, timeZone = getAccountTimezone()) {
+    const raw = String(value);
+    const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)
+        ? raw
+        : `${raw}Z`;
+    const date = new Date(normalized);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = datePartsInTimezone(date, timeZone);
+    return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 function getCsrfToken() {
     if (typeof document === 'undefined' || !document.cookie) return '';
@@ -19,6 +92,15 @@ function applyPreferredLanguage(language) {
     if (window.AppI18n) {
         window.AppI18n.setLanguage(language, true);
     }
+}
+
+function syncNativeDateInputLanguage() {
+    const language = document.documentElement.lang || 'en';
+    document.querySelectorAll(
+        'input[type="date"], input[type="datetime-local"], input[type="time"]'
+    ).forEach(input => {
+        input.lang = language;
+    });
 }
 
 function showSettingsMessage(elementId, message, isError = false) {
@@ -75,6 +157,7 @@ async function handleUnauthorizedResponse() {
     if (!unauthorizedRecoveryPromise) {
         unauthorizedRecoveryPromise = Promise.resolve().then(() => {
             currentUser = null;
+            window.AppTimeZone = DEFAULT_TIMEZONE;
             resetProfileSettingsForUnauthenticatedUser();
             const accountEmail = document.getElementById('accountEmail');
             if (accountEmail) accountEmail.textContent = '—';
@@ -156,7 +239,7 @@ function calculateProfileAge(dateOfBirth) {
     const birthDate = new Date(`${dateOfBirth}T00:00:00`);
     if (Number.isNaN(birthDate.getTime())) return '';
 
-    const today = new Date();
+    const today = dateInTimezone();
     let age = today.getFullYear() - birthDate.getFullYear();
     const birthdayNotReached =
         today.getMonth() < birthDate.getMonth()
@@ -832,7 +915,7 @@ async function loadGarminAutoSyncSettings() {
         if (time2) time2.disabled = !settings.configured;
         if (hint) {
             hint.textContent = settings.configured
-                ? 'Синхронизация выполняется в часовом поясе Europe/Kyiv.'
+                ? 'Расписание использует часовой пояс аккаунта.'
                 : 'Сначала сохраните данные Garmin Connect.';
         }
     } catch (error) {
@@ -1308,9 +1391,7 @@ function initAddWorkout() {
                 return raw === '' || raw == null ? null : Number(raw);
             };
             const localStart = document.getElementById('workoutStartedAt')?.value;
-            const startedAt = localStart
-                ? new Date(localStart).toISOString()
-                : null;
+            const startedAt = localDateTimeToIso(localStart);
             const durationMinutes = numberValue('workoutDuration');
             const distanceKilometers = numberValue('workoutDistance');
             const payload = {
@@ -1448,8 +1529,7 @@ function getWorkoutDateKey(workout) {
     const value = workout.started_at || workout.scheduled_time;
     if (!value) return null;
 
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : formatDateISO(date);
+    return dateKeyInTimezone(value);
 }
 
 function getWorkoutsForDate(date) {
@@ -1490,12 +1570,17 @@ function showWorkoutEntries(list, date) {
         details.className = 'activity-entry-details';
         const startedAt = workout.started_at || workout.scheduled_time;
         if (startedAt) {
-            const time = new Date(startedAt);
+            const time = new Date(
+                /(?:Z|[+-]\d{2}:?\d{2})$/i.test(startedAt)
+                    ? startedAt
+                    : `${startedAt}Z`
+            );
             if (!Number.isNaN(time.getTime())) {
                 appendWorkoutDetail(
                     details,
                     'Время',
                     time.toLocaleTimeString(getInterfaceLocale(), {
+                        timeZone: getAccountTimezone(),
                         hour: '2-digit',
                         minute: '2-digit',
                     })
@@ -1577,7 +1662,7 @@ function formatGarminTimestamp(value, label = 'Синхронизация') {
     }
 
     const formatted = new Intl.DateTimeFormat(getInterfaceLocale(), {
-        timeZone: 'Europe/Kyiv',
+        timeZone: getAccountTimezone(),
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -1592,14 +1677,14 @@ function formatGarminTimestamp(value, label = 'Синхронизация') {
 // Установка текущей даты
 function initDate() {
     const options = { weekday: 'long', month: 'short', day: 'numeric' };
-    const today = new Date();
+    const today = dateInTimezone();
     const el = document.getElementById('currentDate');
     if (el) {
         el.textContent = today.toLocaleDateString(getInterfaceLocale(), options);
     }
 }
 
-function getLocalDateInputValue(date = new Date()) {
+function getLocalDateInputValue(date = dateInTimezone()) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -1941,7 +2026,7 @@ async function fetchGarminMetrics({ updateStatus = true } = {}) {
                 activityStartedAt.textContent = Number.isNaN(startedAt.getTime())
                     ? 'Дата и время неизвестны'
                     : new Intl.DateTimeFormat(getInterfaceLocale(), {
-                        timeZone: 'Europe/Kyiv',
+                        timeZone: getAccountTimezone(),
                         day: '2-digit',
                         month: '2-digit',
                         year: 'numeric',
@@ -2236,6 +2321,20 @@ async function checkAuthStatus() {
             const user = await response.json();
             if (user && user.id) {
                 currentUser = user;
+                window.AppTimeZone = getAccountTimezone();
+                selectedDateGlobal = dateInTimezone();
+                const timezoneSelect = document.getElementById('profileTimezone');
+                if (timezoneSelect) {
+                    if (!Array.from(timezoneSelect.options).some(
+                        option => option.value === getAccountTimezone()
+                    )) {
+                        const option = document.createElement('option');
+                        option.value = getAccountTimezone();
+                        option.textContent = getAccountTimezone();
+                        timezoneSelect.appendChild(option);
+                    }
+                    timezoneSelect.value = getAccountTimezone();
+                }
                 applyPreferredLanguage(user.preferred_language || 'en');
                 setWellbeingAccess(true);
 
@@ -2430,6 +2529,74 @@ function initAuth() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const timezoneSelect = document.getElementById('profileTimezone');
+    if (timezoneSelect) {
+        const supportedTimezones = typeof Intl.supportedValuesOf === 'function'
+            ? Intl.supportedValuesOf('timeZone')
+            : [
+                'America/Los_Angeles',
+                'America/New_York',
+                'Asia/Kolkata',
+                'Asia/Tokyo',
+                'Australia/Sydney',
+                'Europe/Berlin',
+                'Europe/Kyiv',
+                'Europe/London',
+                'UTC',
+            ];
+        const options = new Set([DEFAULT_TIMEZONE, 'UTC', ...supportedTimezones]);
+        [...options].sort().forEach(timezone => {
+            const option = document.createElement('option');
+            option.value = timezone;
+            option.textContent = timezone;
+            timezoneSelect.appendChild(option);
+        });
+        timezoneSelect.value = DEFAULT_TIMEZONE;
+        timezoneSelect.addEventListener('change', async () => {
+            const message = document.getElementById('timezonePreferenceMessage');
+            const previousTimezone = getAccountTimezone();
+            timezoneSelect.disabled = true;
+            if (message) {
+                message.textContent = '';
+                message.classList.remove('error');
+            }
+            try {
+                const response = await fetch('/api/v1/auth/timezone', {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({ timezone: timezoneSelect.value }),
+                });
+                const user = await readApiResponse(response);
+                currentUser = { ...currentUser, ...user };
+                window.AppTimeZone = user.timezone;
+                selectedDateGlobal = dateInTimezone();
+                initDate();
+                renderCalendar(currentViewMode);
+                await fetchWorkouts();
+                await fetchGarminMetrics();
+                loadDailyWellbeing();
+                if (message) {
+                    message.textContent = user.preferred_language === 'en'
+                        ? 'Time zone preference saved.'
+                        : user.preferred_language === 'uk'
+                            ? 'Часовий пояс збережено.'
+                            : 'Часовой пояс сохранён.';
+                }
+            } catch (error) {
+                timezoneSelect.value = previousTimezone;
+                if (message) {
+                    message.textContent = error.message || 'Could not save time zone preference.';
+                    message.classList.add('error');
+                }
+            } finally {
+                timezoneSelect.disabled = false;
+            }
+        });
+    }
     document.getElementById('profileLanguage')?.addEventListener(
         'change',
         async event => {
@@ -2474,9 +2641,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     );
     window.addEventListener('app-language-changed', () => {
+        syncNativeDateInputLanguage();
         initDate();
         renderCalendar(currentViewMode);
     });
+    syncNativeDateInputLanguage();
     initDate();
     initAuth();
     initProfileSettings();
@@ -2520,7 +2689,7 @@ function initYearSelector() {
     const yearSelect = document.getElementById('yearSelector');
     if (!yearSelect) return;
 
-    const currentYear = new Date().getFullYear();
+    const currentYear = dateInTimezone().getFullYear();
 
     yearSelect.innerHTML = '';
     for (let year = currentYear; year >= currentYear - 5; year--) {

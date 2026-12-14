@@ -171,12 +171,6 @@ def test_persistent_sync_job_advances_through_bounded_stages(monkeypatch):
         engine.dispose()
 
 
-def test_scheduler_uses_kyiv_timezone():
-    from app.services.sync_scheduler import KYIV_TZ
-
-    assert KYIV_TZ.key == "Europe/Kyiv"
-
-
 def test_auto_sync_runs_only_enabled_users_at_configured_time_once(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -190,8 +184,15 @@ def test_auto_sync_runs_only_enabled_users_at_configured_time_once(monkeypatch):
     session_factory = sessionmaker(bind=engine)
     db = session_factory()
     db.add_all([
-        User(id=user_id, email=f"user{user_id}@example.test", hashed_password="x")
-        for user_id in range(1, 5)
+        User(
+            id=user_id,
+            email=f"user{user_id}@example.test",
+            hashed_password="x",
+            timezone=(
+                "America/Los_Angeles" if user_id == 5 else "Europe/Kyiv"
+            ),
+        )
+        for user_id in range(1, 6)
     ])
     db.flush()
     db.add_all([
@@ -223,6 +224,13 @@ def test_auto_sync_runs_only_enabled_users_at_configured_time_once(monkeypatch):
             auto_sync_time_1="07:00",
             auto_sync_time_2="22:00",
         ),
+        GarminConnection(
+            user_id=5,
+            encrypted_credentials="encrypted",
+            auto_sync_enabled=True,
+            auto_sync_time_1="21:00",
+            auto_sync_time_2="22:00",
+        ),
     ])
     db.commit()
     monkeypatch.setattr(orchestrator, "SessionLocal", session_factory)
@@ -246,17 +254,24 @@ def test_auto_sync_runs_only_enabled_users_at_configured_time_once(monkeypatch):
             second_run_at
         )
         saved_slot = db.query(GarminConnection).filter_by(user_id=1).one()
+        saved_los_angeles_slot = (
+            db.query(GarminConnection).filter_by(user_id=5).one()
+        )
         assert saved_slot.last_auto_sync_slot == "2026-01-02 22:00"
+        assert saved_los_angeles_slot.last_auto_sync_slot == "2026-01-01 21:00"
     finally:
         db.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
 
-    assert first_result == [{"user_id": 1, "status": "success"}]
+    assert first_result == [
+        {"user_id": 1, "status": "success"},
+        {"user_id": 5, "status": "success"},
+    ]
     assert second_result == []
     assert evening_result == [{"user_id": 1, "status": "success"}]
     assert repeated_evening_result == []
-    assert synchronized_users == [1, 1]
+    assert synchronized_users == [1, 5, 1]
 
 
 def test_sync_locks_are_independent_per_user(monkeypatch):

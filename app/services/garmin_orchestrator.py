@@ -4,12 +4,13 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
-from app.models.models import GarminConnection, GarminSyncJob, utc_now
+from app.models.models import GarminConnection, GarminSyncJob, User, utc_now
 from app.services.garmin_daily_sync_service import GarminDailySyncService
 from app.services.garmin_sync_service import GarminSyncService
 
@@ -463,6 +464,7 @@ def run_due_configured_users_garmin_sync(now: datetime) -> list[dict]:
     try:
         connections = (
             db.query(GarminConnection)
+            .join(User, User.id == GarminConnection.user_id)
             .filter(
                 GarminConnection.auto_sync_enabled.is_(True),
                 GarminConnection.encrypted_credentials.isnot(None),
@@ -471,16 +473,18 @@ def run_due_configured_users_garmin_sync(now: datetime) -> list[dict]:
             .all()
         )
         due_slots = []
-        current_time = now.strftime("%H:%M")
         for connection in connections:
             if not connection.encrypted_credentials.strip():
                 continue
+            user_timezone = ZoneInfo(connection.user.timezone or "Europe/Kyiv")
+            local_now = now.astimezone(user_timezone)
+            current_time = local_now.strftime("%H:%M")
             for scheduled_time in (
                 connection.auto_sync_time_1,
                 connection.auto_sync_time_2,
             ):
                 if scheduled_time == current_time:
-                    slot = f"{now.date().isoformat()} {scheduled_time}"
+                    slot = f"{local_now.date().isoformat()} {scheduled_time}"
                     if connection.last_auto_sync_slot != slot:
                         due_slots.append((connection, slot))
 

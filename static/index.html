@@ -427,6 +427,12 @@
                         </select>
                     </div>
                     <p id="languagePreferenceMessage" class="settings-message" role="status" aria-live="polite"></p>
+                    <div class="form-group">
+                        <label for="profileTimezone">Часовой пояс аккаунта</label>
+                        <select class="form-input" id="profileTimezone" name="timezone"></select>
+                        <small>Используется для расписания Garmin, дат и времени в приложении.</small>
+                    </div>
+                    <p id="timezonePreferenceMessage" class="settings-message" role="status" aria-live="polite"></p>
                     <fieldset class="settings-fieldset">
                         <legend>Личные данные</legend>
                         <div class="settings-grid">
@@ -808,7 +814,7 @@
                         <label class="auto-sync-toggle" for="garminAutoSyncEnabled">
                             <span>
                                 <strong>Автоматическая синхронизация с Garmin</strong>
-                                <small>Запуск по времени Киева (Europe/Kyiv).</small>
+                                <small>Расписание использует часовой пояс аккаунта.</small>
                             </span>
                             <input
                                 id="garminAutoSyncEnabled"
@@ -820,11 +826,11 @@
                         </label>
                         <div class="settings-grid">
                             <div class="form-group">
-                                <label for="garminAutoSyncTime1">Первое время (Киев)</label>
+                                <label for="garminAutoSyncTime1">Первое время</label>
                                 <input class="form-input" id="garminAutoSyncTime1" type="time" value="07:00" required>
                             </div>
                             <div class="form-group">
-                                <label for="garminAutoSyncTime2">Второе время (Киев)</label>
+                                <label for="garminAutoSyncTime2">Второе время</label>
                                 <input class="form-input" id="garminAutoSyncTime2" type="time" value="22:00" required>
                             </div>
                         </div>
@@ -893,7 +899,7 @@
         </div>
     </div>
 
-    <script src="i18n.js?v=20261214-i18n" defer></script>
-    <script src="app.js?v=20261214-i18n" defer></script>
+    <script src="i18n.js?v=20261215-i18n" defer></script>
+    <script src="app.js?v=20261215-i18n" defer></script>
 </body>
 </html>

@@ -11,17 +11,13 @@
 import asyncio
 import logging
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
+from datetime import datetime, timezone
 from app.services.garmin_orchestrator import (
     GarminSyncAlreadyRunning,
     run_due_configured_users_garmin_sync,
 )
 
 logger = logging.getLogger(__name__)
-
-KYIV_TZ = ZoneInfo("Europe/Kyiv")
 
 class SyncScheduler:
     """Планировщик Garmin-синхронизации."""
@@ -44,7 +40,7 @@ class SyncScheduler:
             name="garmin_daily_scheduler",
         )
 
-        logger.info("Garmin scheduler запущен (Europe/Kyiv)")
+        logger.info("Garmin scheduler запущен (user timezones)")
 
     async def stop(self):
         """Останавливает планировщик."""
@@ -67,7 +63,10 @@ class SyncScheduler:
         """Проверяет персональные расписания с минутной точностью."""
         while not self._stopping:
             try:
-                now = datetime.now(KYIV_TZ).replace(second=0, microsecond=0)
+                now = datetime.now(timezone.utc).replace(
+                    second=0,
+                    microsecond=0,
+                )
                 await self._execute_sync(now)
 
             except asyncio.CancelledError:

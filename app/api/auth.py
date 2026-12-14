@@ -90,6 +90,10 @@ class LanguageUpdateRequest(BaseModel):
     preferred_language: str = Field(pattern="^(en|ru|uk)$")
 
 
+class TimezoneUpdateRequest(BaseModel):
+    timezone: str = Field(min_length=1, max_length=64)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=1024)
@@ -720,6 +724,52 @@ def update_language(
         raise HTTPException(
             status_code=500,
             detail="Could not update language preference.",
+        ) from exc
+
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        timezone=current_user.timezone,
+        preferred_language=current_user.preferred_language,
+    )
+
+
+@router.put("/timezone", response_model=UserResponse)
+def update_timezone(
+    payload: TimezoneUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(verify_csrf_token),
+    db: Session = Depends(get_db),
+):
+    try:
+        ZoneInfo(payload.timezone)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise HTTPException(
+            status_code=422,
+            detail="Unsupported timezone.",
+        ) from None
+
+    current_user.timezone = payload.timezone
+    garmin_connection = (
+        db.query(GarminConnection)
+        .filter(GarminConnection.user_id == current_user.id)
+        .first()
+    )
+    if garmin_connection is not None:
+        garmin_connection.last_auto_sync_slot = None
+    try:
+        db.commit()
+        db.refresh(current_user)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception(
+            "Could not update timezone for user_id=%s",
+            current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update timezone preference.",
         ) from exc
 
     return UserResponse(

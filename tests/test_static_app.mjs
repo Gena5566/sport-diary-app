@@ -13,6 +13,8 @@ const html = `
 <!DOCTYPE html>
 <html>
 <body>
+    <input id="nativeDateInput" type="date">
+    <input id="nativeDateTimeInput" type="datetime-local">
     <div id="currentDate"></div>
 
     <div id="stepsMetric"></div>
@@ -89,6 +91,8 @@ const html = `
         <div id="profileTabPanel"></div>
         <div id="connectionsTabPanel" hidden></div>
         <p id="accountEmail"></p>
+        <select id="profileTimezone"></select>
+        <p id="timezonePreferenceMessage"></p>
         <form id="accountPasswordForm">
             <input id="accountCurrentPassword">
             <input id="accountNewPassword">
@@ -263,6 +267,23 @@ function getText(window, id) {
     return window.document.getElementById(id).textContent;
 }
 
+test('язык интерфейса обновляет язык нативных полей даты и времени', async () => {
+    const { window } = await createApp();
+    const dateInput = window.document.getElementById('nativeDateInput');
+    const dateTimeInput = window.document.getElementById('nativeDateTimeInput');
+
+    assert.equal(dateInput.lang, 'en');
+    assert.equal(dateTimeInput.lang, 'en');
+
+    window.document.documentElement.lang = 'uk';
+    window.dispatchEvent(new window.Event('app-language-changed'));
+
+    assert.equal(dateInput.lang, 'uk');
+    assert.equal(dateTimeInput.lang, 'uk');
+
+    window.close();
+});
+
 test('API получает последние данные Garmin без client-side user_id', async () => {
     const { window, calls } = await createApp();
 
@@ -291,7 +312,10 @@ test('API получает последние данные Garmin без client-
 test('Кнопка добавления создаёт ручную тренировку с CSRF и корректными единицами', async () => {
     const { window } = await createApp();
     window.document.cookie = 'csrf_token=workout-csrf; path=/';
-    window.__setCurrentUserForTest({ id: 7 });
+    window.__setCurrentUserForTest({
+        id: 7,
+        timezone: 'America/Los_Angeles'
+    });
 
     let request;
     window.fetch = async (url, options = {}) => {
@@ -341,7 +365,7 @@ test('Кнопка добавления создаёт ручную тренир
     assert.equal(payload.max_heart_rate, 174);
     assert.equal(payload.perceived_exertion, 6.5);
     assert.equal(payload.notes, 'Лёгкий темп');
-    assert.ok(payload.started_at.endsWith('Z'));
+    assert.equal(payload.started_at, '2026-11-26T02:30:00.000Z');
     assert.equal(
         window.document.getElementById('addWorkoutMessage').textContent,
         'Тренировка сохранена.'
@@ -356,7 +380,10 @@ test('Кнопка добавления создаёт ручную тренир
 
 test('Дневник показывает ручные и Garmin-тренировки в фактические даты', async () => {
     const { window } = await createApp(new Date(2026, 10, 30));
-    window.__setCurrentUserForTest({ id: 7 });
+    window.__setCurrentUserForTest({
+        id: 7,
+        timezone: 'America/Los_Angeles'
+    });
     const requests = [];
     window.fetch = async (url, options = {}) => {
         requests.push({ url: String(url), options });
@@ -365,8 +392,8 @@ test('Дневник показывает ручные и Garmin-трениро�
                 {
                     id: 1,
                     title: 'Ручная тренировка',
-                    started_at: '2026-11-30T09:00:00',
-                    scheduled_time: '2026-11-30T09:00:00',
+                    started_at: '2026-12-01T01:00:00Z',
+                    scheduled_time: '2026-12-01T01:00:00Z',
                     status: 'completed',
                     training_type: 'running',
                     duration_seconds: 1800,
@@ -376,8 +403,8 @@ test('Дневник показывает ручные и Garmin-трениро�
                 {
                     id: 2,
                     title: 'Тренировка Garmin',
-                    started_at: '2026-11-30T12:00:00',
-                    scheduled_time: '2026-11-30T12:00:00',
+                    started_at: '2026-12-01T02:00:00Z',
+                    scheduled_time: '2026-12-01T02:00:00Z',
                     status: 'completed',
                     external_id: 'garmin-activity-2',
                 },
@@ -412,6 +439,51 @@ test('Дневник показывает ручные и Garmin-трениро�
     assert.equal(
         detailLinks[1].getAttribute('href'),
         '/activity.html?workout_id=2'
+    );
+
+    window.close();
+});
+
+test('Часовой пояс аккаунта сохраняется и обновляет дневник', async () => {
+    const { window, calls } = await createApp();
+    window.document.cookie = 'csrf_token=timezone-csrf; path=/';
+    window.__setCurrentUserForTest({
+        id: 7,
+        timezone: 'Europe/Kyiv',
+        preferred_language: 'en'
+    });
+    window.fetch = async (url, options = {}) => {
+        calls.push({ url: String(url), options });
+        if (String(url) === '/api/v1/auth/timezone') {
+            return jsonResponse({
+                id: 7,
+                timezone: 'America/Los_Angeles',
+                preferred_language: 'en'
+            });
+        }
+        if (String(url).startsWith('/api/v1/workouts?')) {
+            return jsonResponse([]);
+        }
+        return jsonResponse({});
+    };
+
+    const selector = window.document.getElementById('profileTimezone');
+    selector.value = 'America/Los_Angeles';
+    selector.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const update = calls.find(call => call.url === '/api/v1/auth/timezone');
+    assert.ok(update);
+    assert.equal(update.options.method, 'PUT');
+    assert.equal(update.options.headers['X-CSRF-Token'], 'timezone-csrf');
+    assert.deepEqual(
+        JSON.parse(update.options.body),
+        { timezone: 'America/Los_Angeles' }
+    );
+    assert.equal(window.AppTimeZone, 'America/Los_Angeles');
+    assert.equal(
+        window.document.getElementById('timezonePreferenceMessage').textContent,
+        'Time zone preference saved.'
     );
 
     window.close();
@@ -1785,6 +1857,7 @@ test('реальная страница показывает ввод самоч
 
 test('реальная страница обновляет кэшированные файлы дневника активности', () => {
     assert.match(INDEX_SOURCE, /id="profileLanguage"/);
+    assert.match(INDEX_SOURCE, /id="profileTimezone"/);
     assert.match(INDEX_SOURCE, /id="registerLanguage"/);
     assert.match(INDEX_SOURCE, /Профиль\/Настройки/);
     assert.match(

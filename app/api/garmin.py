@@ -669,7 +669,7 @@ def get_garmin_auto_sync_settings(
         "enabled": bool(connection and connection.auto_sync_enabled),
         "time_1": connection.auto_sync_time_1 if connection else "07:00",
         "time_2": connection.auto_sync_time_2 if connection else "22:00",
-        "timezone": "Europe/Kyiv",
+        "timezone": current_user.timezone,
         "configured": bool(
             connection
             and connection.encrypted_credentials
@@ -737,7 +737,7 @@ def update_garmin_auto_sync_settings(
         "enabled": connection.auto_sync_enabled,
         "time_1": connection.auto_sync_time_1,
         "time_2": connection.auto_sync_time_2,
-        "timezone": "Europe/Kyiv",
+        "timezone": current_user.timezone,
     }
 
 

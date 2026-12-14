@@ -1,16 +1,22 @@
 async function checkAuthForActivity() {
+    window.AppTimeZone = 'Europe/Kyiv';
     try {
         const response = await fetch('/api/v1/auth/me', {
             credentials: 'same-origin',
         });
         if (response.ok) {
             const user = await response.json();
+            window.AppTimeZone = user.timezone || 'Europe/Kyiv';
             window.AppI18n?.setLanguage(user.preferred_language || 'en');
         }
     } catch (_) {}
 }
 
 let currentActivity = null;
+
+function getActivityTimezone() {
+    return window.AppTimeZone || 'Europe/Kyiv';
+}
 
 function setText(id, value, fallback = 'Нет данных') {
     const element = document.getElementById(id);
@@ -106,7 +112,7 @@ function formatDateTime(value) {
     if (Number.isNaN(date.getTime())) return null;
 
     return new Intl.DateTimeFormat(window.AppI18n?.locale() || 'ru-RU', {
-        timeZone: 'Europe/Kyiv',
+        timeZone: getActivityTimezone(),
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -126,7 +132,7 @@ function formatDateTimeLocal(value) {
     if (Number.isNaN(date.getTime())) return '';
 
     const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Europe/Kyiv',
+        timeZone: getActivityTimezone(),
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -151,7 +157,7 @@ function localDateTimeToIso(value) {
 
     for (let attempt = 0; attempt < 2; attempt++) {
         const parts = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'Europe/Kyiv',
+            timeZone: getActivityTimezone(),
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',

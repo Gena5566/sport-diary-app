@@ -1,6 +1,12 @@
 async function checkAuthForActivity() {
     try {
-        await fetch('/api/v1/auth/me');
+        const response = await fetch('/api/v1/auth/me', {
+            credentials: 'same-origin',
+        });
+        if (response.ok) {
+            const user = await response.json();
+            window.AppI18n?.setLanguage(user.preferred_language || 'en');
+        }
     } catch (_) {}
 }
 
@@ -24,7 +30,7 @@ function formatNumber(value, digits = 1) {
     const number = Number(value);
     if (!Number.isFinite(number)) return null;
 
-    return new Intl.NumberFormat('ru-RU', {
+    return new Intl.NumberFormat(window.AppI18n?.locale() || 'ru-RU', {
         maximumFractionDigits: digits,
     }).format(number);
 }
@@ -99,7 +105,7 @@ function formatDateTime(value) {
 
     if (Number.isNaN(date.getTime())) return null;
 
-    return new Intl.DateTimeFormat('ru-RU', {
+    return new Intl.DateTimeFormat(window.AppI18n?.locale() || 'ru-RU', {
         timeZone: 'Europe/Kyiv',
         day: '2-digit',
         month: '2-digit',

@@ -11,6 +11,16 @@ function getCsrfToken() {
     return match ? decodeURIComponent(match[1]) : '';
 }
 
+function getInterfaceLocale() {
+    return window.AppI18n?.locale() || 'ru-RU';
+}
+
+function applyPreferredLanguage(language) {
+    if (window.AppI18n) {
+        window.AppI18n.setLanguage(language, true);
+    }
+}
+
 function showSettingsMessage(elementId, message, isError = false) {
     const element = document.getElementById(elementId);
     if (!element) return;
@@ -1485,7 +1495,7 @@ function showWorkoutEntries(list, date) {
                 appendWorkoutDetail(
                     details,
                     'Время',
-                    time.toLocaleTimeString('ru-RU', {
+                    time.toLocaleTimeString(getInterfaceLocale(), {
                         hour: '2-digit',
                         minute: '2-digit',
                     })
@@ -1566,7 +1576,7 @@ function formatGarminTimestamp(value, label = 'Синхронизация') {
         return 'Время получения неизвестно';
     }
 
-    const formatted = new Intl.DateTimeFormat('ru-RU', {
+    const formatted = new Intl.DateTimeFormat(getInterfaceLocale(), {
         timeZone: 'Europe/Kyiv',
         day: '2-digit',
         month: '2-digit',
@@ -1585,7 +1595,7 @@ function initDate() {
     const today = new Date();
     const el = document.getElementById('currentDate');
     if (el) {
-        el.textContent = today.toLocaleDateString('ru-RU', options);
+        el.textContent = today.toLocaleDateString(getInterfaceLocale(), options);
     }
 }
 
@@ -1930,7 +1940,7 @@ async function fetchGarminMetrics({ updateStatus = true } = {}) {
 
                 activityStartedAt.textContent = Number.isNaN(startedAt.getTime())
                     ? 'Дата и время неизвестны'
-                    : new Intl.DateTimeFormat('ru-RU', {
+                    : new Intl.DateTimeFormat(getInterfaceLocale(), {
                         timeZone: 'Europe/Kyiv',
                         day: '2-digit',
                         month: '2-digit',
@@ -2226,6 +2236,7 @@ async function checkAuthStatus() {
             const user = await response.json();
             if (user && user.id) {
                 currentUser = user;
+                applyPreferredLanguage(user.preferred_language || 'en');
                 setWellbeingAccess(true);
 
                 if (userGreetingEl) {
@@ -2235,14 +2246,17 @@ async function checkAuthStatus() {
                     const streakDays = Number.isInteger(user.streak_days)
                         ? user.streak_days
                         : 0;
-                    const dayWord = streakDays % 10 === 1 && streakDays % 100 !== 11
-                        ? 'день'
-                        : streakDays % 10 >= 2
-                            && streakDays % 10 <= 4
-                            && !(streakDays % 100 >= 12 && streakDays % 100 <= 14)
-                            ? 'дня'
-                            : 'дней';
-                    streakCountEl.textContent = `${streakDays} ${dayWord}`;
+                    const language = user.preferred_language || 'en';
+                    const plural = new Intl.PluralRules(
+                        language === 'uk' ? 'uk' : language
+                    ).select(streakDays);
+                    const dayWords = {
+                        en: { one: 'day', other: 'days' },
+                        ru: { one: 'день', few: 'дня', many: 'дней', other: 'дней' },
+                        uk: { one: 'день', few: 'дні', many: 'днів', other: 'днів' },
+                    };
+                    streakCountEl.textContent =
+                        `${streakDays} ${dayWords[language]?.[plural] || dayWords.en.other}`;
                 }
                 if (userEmailBadge) {
                     userEmailBadge.textContent = user.email;
@@ -2263,7 +2277,11 @@ async function checkAuthStatus() {
     setWellbeingAccess(false);
     resetProfileSettingsForUnauthenticatedUser();
     if (userGreetingEl) userGreetingEl.textContent = 'Атлет';
-    if (streakCountEl) streakCountEl.textContent = '0 дней';
+    if (streakCountEl) {
+        const zeroStreaks = { en: '0 days', ru: '0 дней', uk: '0 днів' };
+        streakCountEl.textContent =
+            zeroStreaks[window.AppI18n?.language || 'en'];
+    }
     if (authUserSection) authUserSection.style.display = 'none';
     if (authGuestSection) authGuestSection.style.display = 'block';
     return null;
@@ -2279,6 +2297,7 @@ function initAuth() {
     const registerForm = document.getElementById('registerForm');
     const loginError = document.getElementById('loginError');
     const registerError = document.getElementById('registerError');
+    const registerLanguage = document.getElementById('registerLanguage');
     const logoutBtn = document.getElementById('logoutBtn');
 
     if (openBtn && authModal) {
@@ -2354,12 +2373,18 @@ function initAuth() {
             const fullName = document.getElementById('registerName')?.value.trim() || null;
             const email = document.getElementById('registerEmail')?.value.trim();
             const password = document.getElementById('registerPassword')?.value;
+            const preferredLanguage = registerLanguage?.value || 'en';
 
             try {
                 const res = await fetch('/api/v1/auth/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password, full_name: fullName }),
+                    body: JSON.stringify({
+                        email,
+                        password,
+                        full_name: fullName,
+                        preferred_language: preferredLanguage,
+                    }),
                 });
 
                 const data = await res.json();
@@ -2382,6 +2407,10 @@ function initAuth() {
         });
     }
 
+    registerLanguage?.addEventListener('change', event => {
+        applyPreferredLanguage(event.target.value);
+    });
+
     if (logoutBtn) {
         logoutBtn.addEventListener('click', async () => {
             try {
@@ -2401,6 +2430,53 @@ function initAuth() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('profileLanguage')?.addEventListener(
+        'change',
+        async event => {
+            const select = event.target;
+            const message = document.getElementById('languagePreferenceMessage');
+            select.disabled = true;
+            if (message) {
+                message.textContent = '';
+                message.classList.remove('error');
+            }
+            try {
+                const response = await fetch('/api/v1/auth/language', {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({
+                        preferred_language: select.value,
+                    }),
+                });
+                const user = await readApiResponse(response);
+                currentUser = { ...currentUser, ...user };
+                applyPreferredLanguage(user.preferred_language);
+                if (message) {
+                    message.textContent = user.preferred_language === 'en'
+                        ? 'Language preference saved.'
+                        : user.preferred_language === 'uk'
+                            ? 'Мову інтерфейсу збережено.'
+                            : 'Язык интерфейса сохранён.';
+                }
+            } catch (error) {
+                select.value = currentUser?.preferred_language || 'en';
+                if (message) {
+                    message.textContent = error.message || 'Could not save language preference.';
+                    message.classList.add('error');
+                }
+            } finally {
+                select.disabled = false;
+            }
+        }
+    );
+    window.addEventListener('app-language-changed', () => {
+        initDate();
+        renderCalendar(currentViewMode);
+    });
     initDate();
     initAuth();
     initProfileSettings();
@@ -2513,13 +2589,13 @@ function renderCalendar(mode) {
 
     if (mode === 'week') {
         const weekDates = getWeekDates(now);
-        const startDay = weekDates[0].toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-        const endDay = weekDates[6].toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+        const startDay = weekDates[0].toLocaleDateString(getInterfaceLocale(), { day: 'numeric', month: 'short' });
+        const endDay = weekDates[6].toLocaleDateString(getInterfaceLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
         titleEl.textContent = `Неделя: ${startDay} — ${endDay}`;
 
         renderWeekView(grid, weekDates);
     } else if (mode === 'month') {
-        const monthName = now.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+        const monthName = now.toLocaleDateString(getInterfaceLocale(), { month: 'long', year: 'numeric' });
         titleEl.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
         renderMonthView(grid, now);
@@ -2584,7 +2660,7 @@ function renderMonthView(grid, currentDate) {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
 
-    const monthName = currentDate.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    const monthName = currentDate.toLocaleDateString(getInterfaceLocale(), { month: 'long', year: 'numeric' });
     const titleEl = document.getElementById('calendarPeriodTitle');
     if (titleEl) {
         titleEl.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
@@ -2673,7 +2749,7 @@ function showDayDetails(date) {
     const titleEl = document.getElementById('modalDateTitle');
     const listEl = document.getElementById('modalActivitiesList');
     if (titleEl) {
-        titleEl.textContent = `Активность: ${date.toLocaleDateString('ru-RU', {
+        titleEl.textContent = `Активность: ${date.toLocaleDateString(getInterfaceLocale(), {
             weekday: 'long',
             day: 'numeric',
             month: 'long',

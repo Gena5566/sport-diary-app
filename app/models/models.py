@@ -42,6 +42,12 @@ class User(Base):
     full_name = Column(String)
 
     timezone = Column(String(64), nullable=False, default="Europe/Kyiv")
+    preferred_language = Column(
+        String(2),
+        nullable=False,
+        default="en",
+        server_default="en",
+    )
     created_at = Column(DateTime, nullable=False, default=utc_now)
 
     workouts = relationship("Workout", back_populates="owner")

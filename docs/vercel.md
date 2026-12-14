@@ -75,6 +75,11 @@ Before deploying this change, apply the new Alembic migration to Neon from a
 trusted local environment. It creates the persistent job table and encrypted
 Garmin-token column. Do not run `alembic upgrade head` from a Vercel Function.
 
+Later deployments that add database migrations must also apply
+`.venv/bin/alembic upgrade head` to the configured PostgreSQL database before
+the new application code is used. The preferred-language migration adds the
+`users.preferred_language` column; existing accounts default to English.
+
 Automatic Garmin schedules still require a persistent worker host; the
 browser-triggered batch flow only runs when a user starts or resumes a manual
 sync. For the persistent-host setup, see [docs/docker.md](./docker.md).

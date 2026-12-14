@@ -75,7 +75,10 @@ function renderMessage(message, prepend = false) {
     const date = new Date(message.created_at);
     timestamp.textContent = Number.isNaN(date.getTime())
         ? ''
-        : date.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+        : date.toLocaleString(
+            window.AppI18n?.locale() || 'ru-RU',
+            { dateStyle: 'short', timeStyle: 'short' }
+        );
 
     item.append(author, content, timestamp);
     if (prepend) {
@@ -268,10 +271,8 @@ loadOlderButton.addEventListener('click', loadOlderMessages);
 
 async function initializeChat() {
     try {
-        const authResponse = await fetch('/api/v1/auth/me', {
-            credentials: 'same-origin',
-        });
-        if (!authResponse.ok) {
+        const user = await window.AppI18n.loadUserLanguage();
+        if (!user) {
             setStatus('Войдите в аккаунт, чтобы открыть AI Coach.', true);
             return;
         }

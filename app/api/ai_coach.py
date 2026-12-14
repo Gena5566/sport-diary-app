@@ -464,6 +464,7 @@ def send_chat_message(
             db=db,
         )
         context = ContextAssembler(db).assemble_context(owner_id=current_user.id)
+        context["response_language"] = current_user.preferred_language
         context["current_conversation_summary"] = conversation.summary
         context["relevant_chat_memories"] = _relevant_conversation_memories(
             db,
@@ -610,6 +611,7 @@ def run_ai_analysis(
     """
     assembler = ContextAssembler(db)
     context = assembler.assemble_context(owner_id=current_user.id)
+    context["response_language"] = current_user.preferred_language
     
     try:
         ai_result = gemini_service.analyze_athlete(context)

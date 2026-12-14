@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -268,7 +268,7 @@
                 </button>
                 <button class="action-card" id="profileSettingsBtn">
                     <i class="fa-solid fa-sliders"></i>
-                    <span>Профиль и цели</span>
+                    <span>Профиль/Настройки</span>
                 </button>
             </div>
         </section>
@@ -394,7 +394,7 @@
                 id="closeProfileSettingsModal"
                 aria-label="Закрыть"
             >&times;</button>
-            <h2 id="profileModalTitle">Профиль и цели</h2>
+            <h2 id="profileModalTitle">Профиль/Настройки</h2>
             <div class="profile-tabs" role="tablist" aria-label="Разделы профиля">
                 <button
                     type="button"
@@ -418,6 +418,15 @@
 
             <div id="profileTabPanel" class="profile-tab-panel" role="tabpanel" aria-labelledby="profileTabButton">
                 <form id="athleteProfileForm" class="settings-form">
+                    <div class="form-group language-setting">
+                        <label for="profileLanguage">Язык интерфейса</label>
+                        <select class="form-input" id="profileLanguage" name="preferred_language">
+                            <option value="en">English</option>
+                            <option value="ru">Русский</option>
+                            <option value="uk">Українська</option>
+                        </select>
+                    </div>
+                    <p id="languagePreferenceMessage" class="settings-message" role="status" aria-live="polite"></p>
                     <fieldset class="settings-fieldset">
                         <legend>Личные данные</legend>
                         <div class="settings-grid">
@@ -857,6 +866,14 @@
             <!-- Форма регистрации -->
             <form id="registerForm" class="auth-form" style="display: none;">
                 <div class="form-group">
+                    <label for="registerLanguage">Язык интерфейса</label>
+                    <select id="registerLanguage" class="form-input" name="preferred_language">
+                        <option value="en">English</option>
+                        <option value="ru">Русский</option>
+                        <option value="uk">Українська</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label for="registerName">Имя атлета</label>
                     <input type="text" id="registerName" class="form-input" placeholder="Иван Иванов" autocomplete="name">
                 </div>
@@ -876,6 +893,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=20261206-wellbeing-toggle"></script>
+    <script src="i18n.js?v=20261214-i18n" defer></script>
+    <script src="app.js?v=20261214-i18n" defer></script>
 </body>
 </html>

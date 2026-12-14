@@ -83,6 +83,11 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=1024)
     full_name: str | None = Field(default=None, max_length=255)
+    preferred_language: str = Field(default="en", pattern="^(en|ru|uk)$")
+
+
+class LanguageUpdateRequest(BaseModel):
+    preferred_language: str = Field(pattern="^(en|ru|uk)$")
 
 
 class LoginRequest(BaseModel):
@@ -104,6 +109,7 @@ class UserResponse(BaseModel):
     email: str
     full_name: str | None
     timezone: str
+    preferred_language: str
 
 
 class AuthenticatedUserResponse(UserResponse):
@@ -348,6 +354,7 @@ def register(
         hashed_password=password_hasher.hash(payload.password),
         full_name=full_name,
         timezone="Europe/Kyiv",
+        preferred_language=payload.preferred_language,
     )
 
     try:
@@ -389,6 +396,7 @@ def register(
         email=user.email,
         full_name=user.full_name,
         timezone=user.timezone,
+        preferred_language=user.preferred_language,
     )
 
 
@@ -447,6 +455,7 @@ def login(
         email=user.email,
         full_name=user.full_name,
         timezone=user.timezone,
+        preferred_language=user.preferred_language,
     )
 
 
@@ -686,5 +695,37 @@ def get_me(
         email=current_user.email,
         full_name=current_user.full_name,
         timezone=current_user.timezone,
+        preferred_language=current_user.preferred_language,
         streak_days=_training_streak_days(db, current_user),
+    )
+
+
+@router.put("/language", response_model=UserResponse)
+def update_language(
+    payload: LanguageUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(verify_csrf_token),
+    db: Session = Depends(get_db),
+):
+    current_user.preferred_language = payload.preferred_language
+    try:
+        db.commit()
+        db.refresh(current_user)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception(
+            "Could not update preferred language for user_id=%s",
+            current_user.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update language preference.",
+        ) from exc
+
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        timezone=current_user.timezone,
+        preferred_language=current_user.preferred_language,
     )

@@ -1784,9 +1784,16 @@ test('реальная страница показывает ввод самоч
 });
 
 test('реальная страница обновляет кэшированные файлы дневника активности', () => {
+    assert.match(INDEX_SOURCE, /id="profileLanguage"/);
+    assert.match(INDEX_SOURCE, /id="registerLanguage"/);
+    assert.match(INDEX_SOURCE, /Профиль\/Настройки/);
     assert.match(
         INDEX_SOURCE,
-        /<script src="app\.js\?v=\d{8}-wellbeing-toggle"><\/script>/
+        /<script src="i18n\.js\?v=\d{8}-i18n" defer><\/script>/
+    );
+    assert.match(
+        INDEX_SOURCE,
+        /<script src="app\.js\?v=\d{8}-i18n" defer><\/script>/
     );
     assert.match(
         INDEX_SOURCE,

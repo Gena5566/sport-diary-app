@@ -592,6 +592,9 @@ def test_chat_sends_athlete_context_recent_history_and_relevant_memory(
 ):
     client, db, _ = ai_coach_context
     csrf_token = authenticate(client)
+    user = db.query(User).filter(User.id == 1).one()
+    user.preferred_language = "uk"
+    db.commit()
     conversation = CoachConversation(owner_id=1)
     other_conversation = CoachConversation(
         owner_id=1,
@@ -668,6 +671,7 @@ def test_chat_sends_athlete_context_recent_history_and_relevant_memory(
 
     assert response.status_code == 200, response.text
     assert captured["message"] == "Как подготовиться к беговому старту?"
+    assert captured["context"]["response_language"] == "uk"
     assert [item["content"] for item in captured["history"]] == [
         "Моя прошлая цель",
         "Давайте отслеживать нагрузку.",

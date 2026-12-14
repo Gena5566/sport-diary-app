@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const I18N_SOURCE = readFileSync(
+    new URL('../static/i18n.js', import.meta.url),
+    'utf8'
+);
+const INDEX_SOURCE = readFileSync(
+    new URL('../static/index.html', import.meta.url),
+    'utf8'
+);
+
+test('interface language can switch and translates newly rendered text', async () => {
+    const dom = new JSDOM(
+        '<!doctype html><html lang="ru"><head><title>Sport Diary App — Главная</title></head><body><button id="profile">Профиль/Настройки</button><button id="workout">Добавить тренировку</button></body></html>',
+        {
+            runScripts: 'outside-only',
+            url: 'https://sport-diary.example/',
+        }
+    );
+    const { window } = dom;
+    window.eval(I18N_SOURCE);
+    window.document.dispatchEvent(new window.Event('DOMContentLoaded'));
+
+    assert.equal(
+        window.document.getElementById('profile').textContent,
+        'Profile / Settings'
+    );
+    assert.equal(window.document.documentElement.lang, 'en');
+    assert.equal(window.document.title, 'Sport Diary — Home');
+
+    window.AppI18n.setLanguage('uk');
+    assert.equal(
+        window.document.getElementById('profile').textContent,
+        'Профіль / Налаштування'
+    );
+    assert.equal(window.document.documentElement.lang, 'uk');
+
+    window.AppI18n.setLanguage('ru');
+    assert.equal(
+        window.document.getElementById('profile').textContent,
+        'Профиль/Настройки'
+    );
+    const dynamicText = window.document.createElement('span');
+    dynamicText.textContent = 'Добавить тренировку';
+    window.document.body.appendChild(dynamicText);
+    await new Promise(resolve => window.setTimeout(resolve, 0));
+    assert.equal(dynamicText.textContent, 'Добавить тренировку');
+
+    window.AppI18n.setLanguage('en');
+    assert.equal(dynamicText.textContent, 'Add workout');
+    assert.equal(window.localStorage.getItem('sport-diary-language'), 'en');
+    dom.window.close();
+});
+
+test('main page exposes translated registration and profile language selectors', () => {
+    const dom = new JSDOM(INDEX_SOURCE, {
+        runScripts: 'outside-only',
+        url: 'https://sport-diary.example/',
+    });
+    const { window } = dom;
+    window.eval(I18N_SOURCE);
+    window.document.dispatchEvent(new window.Event('DOMContentLoaded'));
+
+    assert.equal(
+        window.document.querySelector('#profileSettingsBtn span').textContent,
+        'Profile / Settings'
+    );
+    assert.equal(window.document.querySelector('#registerLanguage').value, 'en');
+    assert.equal(window.document.querySelector('#profileLanguage').value, 'en');
+
+    window.AppI18n.setLanguage('uk');
+    assert.equal(
+        window.document.querySelector('#profileSettingsBtn span').textContent,
+        'Профіль / Налаштування'
+    );
+    assert.equal(window.document.documentElement.lang, 'uk');
+    dom.window.close();
+});

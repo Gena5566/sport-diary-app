@@ -102,6 +102,7 @@ def test_login_success_sets_auth_and_csrf_cookies(auth_client):
     assert response.status_code == 200
     assert response.json()["id"] == 1
     assert response.json()["email"] == "auth-test@example.com"
+    assert response.json()["preferred_language"] == "en"
 
     assert "access_token" in auth_client.cookies
     assert "csrf_token" in auth_client.cookies
@@ -147,8 +148,67 @@ def test_me_returns_current_user_after_login(auth_client):
         "email": "auth-test@example.com",
         "full_name": "Auth Test",
         "timezone": "Europe/Kyiv",
+        "preferred_language": "en",
         "streak_days": 0,
     }
+
+
+def test_registration_persists_selected_language(auth_client):
+    response = auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "ukrainian-test@example.com",
+            "password": "Correct-Test-Password-123!",
+            "full_name": "Test Athlete",
+            "preferred_language": "uk",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["preferred_language"] == "uk"
+    assert auth_client.get("/api/v1/auth/me").json()["preferred_language"] == "uk"
+
+
+def test_registration_rejects_unsupported_language(auth_client):
+    response = auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "unsupported-language@example.com",
+            "password": "Correct-Test-Password-123!",
+            "preferred_language": "fr",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_user_can_update_language_with_csrf(auth_client):
+    login_response = auth_client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "auth-test@example.com",
+            "password": "Correct-Test-Password-123!",
+        },
+    )
+    assert login_response.status_code == 200
+    csrf_token = auth_client.cookies.get("csrf_token")
+
+    response = auth_client.put(
+        "/api/v1/auth/language",
+        json={"preferred_language": "ru"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["preferred_language"] == "ru"
+    assert auth_client.get("/api/v1/auth/me").json()["preferred_language"] == "ru"
+
+    rejected = auth_client.put(
+        "/api/v1/auth/language",
+        json={"preferred_language": "fr"},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert rejected.status_code == 422
 
 
 def test_me_reports_consecutive_completed_training_days(auth_client):
@@ -511,6 +571,7 @@ def test_register_success_and_auto_login(auth_client):
     assert data["email"] == "new-user@example.com"
     assert data["full_name"] == "New User"
     assert data["timezone"] == "Europe/Kyiv"
+    assert data["preferred_language"] == "en"
 
     assert "access_token" in auth_client.cookies
     assert "csrf_token" in auth_client.cookies
@@ -518,6 +579,7 @@ def test_register_success_and_auto_login(auth_client):
     me = auth_client.get("/api/v1/auth/me")
     assert me.status_code == 200
     assert me.json()["id"] == 2
+    assert me.json()["preferred_language"] == "en"
 
     user = (
         auth_client.app.state.test_db.query(User)

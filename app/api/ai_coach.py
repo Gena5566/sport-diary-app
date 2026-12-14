@@ -634,24 +634,51 @@ def run_ai_analysis(
     conclusions_block = ai_dict.get("conclusions", {})
     recs_block = ai_dict.get("recommendations", {})
     
+    messages = {
+        "en": {
+            "status": "Status",
+            "analysis_complete": "Training load analysis completed.",
+            "conclusions_fallback": "Recommendations are based on the current data.",
+        },
+        "ru": {
+            "status": "Состояние",
+            "analysis_complete": "Анализ тренировочной нагрузки завершен.",
+            "conclusions_fallback": "Рекомендации сформированы на основе текущих данных.",
+        },
+        "uk": {
+            "status": "Стан",
+            "analysis_complete": "Аналіз тренувального навантаження завершено.",
+            "conclusions_fallback": "Рекомендації сформовано на основі поточних даних.",
+        },
+    }
+    localized = messages.get(current_user.preferred_language, messages["en"])
+
     # 1. Извлекаем общую оценку (поддерживаем оба варианта ключей)
     overall_text = (
         analysis_block.get("overall_assessment") or 
         analysis_block.get("overall_state") or 
-        "Анализ тренировочной нагрузки завершен."
+        localized["analysis_complete"]
     )
-    load_assessment = f"Состояние: {overall_text}"
+    load_assessment = f'{localized["status"]}: {overall_text}'
     
     # 2. Собираем выводы из блоков analysis и conclusions
     conclusions_parts = []
-    if isinstance(conclusions_block, dict):
-        for key, val in conclusions_block.items():
-            if isinstance(val, str):
-                conclusions_parts.append(f"• {val}")
-    elif isinstance(conclusions_block, list):
-        conclusions_parts = [f"• {item}" for item in conclusions_block if isinstance(item, str)]
-        
-    ai_conclusions = "\n\n".join(conclusions_parts) if conclusions_parts else "Рекомендации сформированы на основе текущих данных."
+    def collect_conclusions(value):
+        if isinstance(value, str) and value.strip():
+            conclusions_parts.append(f"• {value}")
+        elif isinstance(value, dict):
+            for item in value.values():
+                collect_conclusions(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect_conclusions(item)
+
+    collect_conclusions(conclusions_block)
+    ai_conclusions = (
+        "\n\n".join(conclusions_parts)
+        if conclusions_parts
+        else localized["conclusions_fallback"]
+    )
     
     trends = {
         "analysis_summary": analysis_block,

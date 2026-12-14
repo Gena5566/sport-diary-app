@@ -349,6 +349,79 @@ def test_analysis_uses_current_user_and_saves_under_same_owner(
     assert analysis.metrics_used["total_observations"] == 1
 
 
+@pytest.mark.parametrize(
+    ("language", "assessment", "conclusions"),
+    [
+        (
+            "en",
+            "Status: Training load analysis completed.",
+            "Recommendations are based on the current data.",
+        ),
+        (
+            "ru",
+            "Состояние: Анализ тренировочной нагрузки завершен.",
+            "Рекомендации сформированы на основе текущих данных.",
+        ),
+        (
+            "uk",
+            "Стан: Аналіз тренувального навантаження завершено.",
+            "Рекомендації сформовано на основі поточних даних.",
+        ),
+    ],
+)
+def test_analysis_fallbacks_use_account_language(
+    ai_coach_context, language, assessment, conclusions
+):
+    client, db, app = ai_coach_context
+    user = db.query(User).filter_by(id=1).one()
+    user.preferred_language = language
+    db.commit()
+    contexts = []
+
+    class FakeGeminiService:
+        def analyze_athlete(self, context):
+            contexts.append(context)
+            return {"analysis": {}, "conclusions": {}, "recommendations": {}}
+
+    app.dependency_overrides[get_gemini_service] = lambda: FakeGeminiService()
+    csrf_token = authenticate(client)
+    response = client.post(
+        "/api/v1/ai-coach/analyze",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 200
+    assert contexts[0]["response_language"] == language
+    assert response.json()["load_assessment"] == assessment
+    assert response.json()["ai_conclusions"] == conclusions
+    saved = db.query(CoachAnalysis).one()
+    assert saved.load_assessment == assessment
+    assert saved.ai_conclusions == conclusions
+
+
+def test_analysis_preserves_conclusions_in_nested_lists(ai_coach_context):
+    client, _, app = ai_coach_context
+
+    class FakeGeminiService:
+        def analyze_athlete(self, context):
+            return {
+                "analysis": {"overall_state": "Good"},
+                "conclusions": {"items": ["Rest", {"detail": "Hydrate"}]},
+                "recommendations": {},
+            }
+
+    app.dependency_overrides[get_gemini_service] = lambda: FakeGeminiService()
+    csrf_token = authenticate(client)
+    response = client.post(
+        "/api/v1/ai-coach/analyze",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["load_assessment"] == "Status: Good"
+    assert response.json()["ai_conclusions"] == "• Rest\n\n• Hydrate"
+
+
 def test_gemini_errors_are_not_returned_to_client(ai_coach_context):
     client, _, app = ai_coach_context
     csrf_token = authenticate(client)

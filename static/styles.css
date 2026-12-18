@@ -601,6 +601,14 @@ body {
     padding: 24px;
 }
 
+.workout-modal-content {
+    max-width: 760px;
+    max-height: min(90vh, 900px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
 .profile-modal-content > h2 {
     padding-right: 36px;
     margin-bottom: 18px;
@@ -1980,6 +1988,12 @@ body {
 @media (max-width: 600px) {
     .profile-modal-content {
         max-height: 94vh;
+        padding: 18px;
+    }
+
+    .workout-modal-content {
+        max-height: 94vh;
+        max-height: 94dvh;
         padding: 18px;
     }
 

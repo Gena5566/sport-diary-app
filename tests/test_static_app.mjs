@@ -1862,7 +1862,7 @@ test('реальная страница обновляет кэшированн�
     assert.match(INDEX_SOURCE, /Профиль\/Настройки/);
     assert.match(
         INDEX_SOURCE,
-        /<script src="i18n\.js\?v=\d{8}-i18n" defer><\/script>/
+        /<script src="i18n\.js\?v=\d{8}-[a-z-]+" defer><\/script>/
     );
     assert.match(
         INDEX_SOURCE,

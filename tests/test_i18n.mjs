@@ -143,6 +143,71 @@ test('Garmin and wellbeing statuses translate when the interface language change
     dom.window.close();
 });
 
+test('messages across profile, connections and workout sections use the selected language', async () => {
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+        runScripts: 'outside-only',
+        url: 'https://sport-diary.example/',
+    });
+    const { window } = dom;
+    window.eval(I18N_SOURCE);
+    await new Promise(resolve => {
+        window.document.addEventListener('DOMContentLoaded', resolve, { once: true });
+    });
+    const sourceMessages = [
+        'Сохранение ключа...',
+        'Ключ сохранён.',
+        'Не удалось сохранить ключ.',
+        'Данные Garmin сохранены.',
+        'Расписание Garmin сохранено.',
+        'Профиль сохранён.',
+        'Показатели сохранены.',
+        'Тренировка сохранена.',
+        'Выполняется синхронизация Garmin...',
+        'Garmin: синхронизация завершена частично',
+        'Войдите, чтобы сохранять самочувствие.',
+        'Минуты должны быть в диапазоне от 0 до 59.',
+    ];
+    const messages = sourceMessages.map(text => {
+        const element = window.document.createElement('p');
+        element.textContent = text;
+        window.document.body.appendChild(element);
+        return element;
+    });
+    await new Promise(resolve => window.setTimeout(resolve, 0));
+
+    assert.deepEqual(messages.map(element => element.textContent), [
+        'Saving key...',
+        'Key saved.',
+        'Could not save the key.',
+        'Garmin credentials saved.',
+        'Garmin schedule saved.',
+        'Profile saved.',
+        'Metrics saved.',
+        'Workout saved.',
+        'Garmin sync is in progress...',
+        'Garmin: sync partially complete',
+        'Log in to save wellbeing metrics.',
+        'Minutes must be between 0 and 59.',
+    ]);
+
+    window.AppI18n.setLanguage('uk');
+    assert.deepEqual(messages.map(element => element.textContent), [
+        'Збереження ключа...',
+        'Ключ збережено.',
+        'Не вдалося зберегти ключ.',
+        'Облікові дані Garmin збережено.',
+        'Розклад Garmin збережено.',
+        'Профіль збережено.',
+        'Показники збережено.',
+        'Тренування збережено.',
+        'Виконується синхронізація Garmin...',
+        'Garmin: синхронізацію завершено частково',
+        'Увійдіть, щоб зберігати показники самопочуття.',
+        'Кількість хвилин має бути від 0 до 59.',
+    ]);
+    dom.window.close();
+});
+
 test('main page exposes translated registration and profile language selectors', () => {
     const dom = new JSDOM(INDEX_SOURCE, {
         runScripts: 'outside-only',
